@@ -1,12 +1,13 @@
 # Mindless Grind
 
-**One button for the whole grind, for every class.** Press the same key again and again: Mindless Grind picks the next step, from buffs, pet or Stealth to the target, the fight and a short pause to loot. It reads your talents and plays your build in WoW Forever.
+**One button for the whole grind, for every class.** Press the same key again and again: Mindless Grind picks the next step, from buffs, pet or Stealth to the target and the fight. It reads your talents and plays your build in WoW Forever.
 
 ## What it does
 
-- **The whole loop, not just a rotation.** Get ready, find a target, open, fight, loot, next.
+- **The whole loop, not just a rotation.** Get ready, find a target, open, fight, next.
 - **All nine classes, every talent tree.** It reads your talents, picks the priority list of your tree and adds the spells your talents bring. Respec, level up or change your weapon and it follows.
 - **Learns how long your fights last.** Damage over time and Hunter's Mark are only used when your enemies live long enough for them.
+- **Near and far, one or many.** It uses what works at your distance, and adds Cleave and other area attacks when your last fights had several enemies at once (needs enemy nameplates).
 - **Learns from you.** Fight by hand for a while and it makes a list from your own spells and order. The data stays on your computer.
 - **Made for each class.** Rogues pick pockets from Stealth before the opener, hunters and warlocks send their pet, druids fight as cat, bear or caster, casters fall back to the wand.
 - **No key binding changes.** Drop the macro on your action bar and press the key you already have there. A key of its own works too.

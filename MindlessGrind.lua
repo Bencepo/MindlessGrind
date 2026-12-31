@@ -24,7 +24,6 @@ _G["BINDING_NAME_" .. BINDING] = L["The one button"]
 
 local DEFAULTS = {
 	scale = 1, hidden = false, compact = false, locked = false,
-	lootPause = 2,       -- seconds after a fight in which presses do nothing, to loot
 	readySound = "none", -- played when a fight ends
 	spec = "auto",       -- or 1, 2, 3: the talent tree to play as
 	spells = {},         -- [spellID] = false/true: the switches of spells and buffs
@@ -200,7 +199,6 @@ end
 local HINT = {
 	stealth = L["Go into Stealth"], target = L["Find a target"], pocket = L["Pick the pocket"],
 	opener = L["Open the fight"], fight = L["Fight"], prep = L["Get ready"],
-	loot = L["Loot"],
 }
 
 local function FightIcon()
@@ -216,7 +214,7 @@ local function Paint(step, id, why)
 	if step == "fight" then id = FightIcon() end
 	local tex = id and C_Spell.GetSpellTexture(id)
 	button.icon:SetTexture(tex or LOGO)
-	button.icon:SetDesaturated(step == "idle" or step == "loot")
+	button.icon:SetDesaturated(step == "idle")
 	local key = KeyText()
 	button.key:SetText(key or "")
 	if db.compact then return end
@@ -428,10 +426,10 @@ end
 local function LoopChanged() Build() BuildSteps() end
 
 -- Switches for a list of spells, two columns. Returns the height used.
-local function SpellSwitches(sec, y, ids, x1, x2, after)
+local function SpellSwitches(sec, y, ids, x1, x2, after, packs)
 	for i, id in ipairs(ids) do
 		sec:Check(i % 2 == 1 and x1 or x2, y - math.floor((i - 1) / 2) * 24, Loop.Name(id) or ("Spell " .. id),
-			Loop.Known(id) and L["In your loop."] or L["Not learned yet, used as soon as you learn it."],
+			packs and packs[id] and L["Used when your fights usually have several enemies at once."] or Loop.Known(id) and L["In your loop."] or L["Not learned yet, used as soon as you learn it."],
 			function() return Loop.On(id) end, function(v) db.spells[id] = v and true or false after() end)
 	end
 	return math.ceil(#ids / 2) * 24
@@ -503,7 +501,7 @@ local function BuildSettings()
 	if c.pet then extra[#extra + 1] = { L["Call and send the pet"], L["Calls your pet and sends it at your target with every pull."], "pet" } end
 	if isRogue then
 		extra[#extra + 1] = { L["Stealth"], L["Every pull starts from Stealth."], "stealth" }
-		extra[#extra + 1] = { L["Pick Pocket"], L["Picks the pockets of humanoids before the opener. Stand still for it. Turn on Auto loot below."], "pocket" }
+		extra[#extra + 1] = { L["Pick Pocket"], L["Picks the pockets of humanoids before the opener. Stand still for it. Turn on auto loot in the game's options."], "pocket" }
 	elseif isDruid then
 		extra[#extra + 1] = { Loop.Name(c.stealth) or "Prowl", L["Cats start every pull hidden."], "prowl" }
 	end
@@ -517,30 +515,23 @@ local function BuildSettings()
 		end
 	end
 
-	sec = pages.setup:Section("after", L["After the fight"], 54, "bag")
-	sec:Slider(X1, -8, L["Loot pause"], 0, 6, 0.5, function() return db.lootPause end,
-		function(v) db.lootPause = v BuildSteps() end, L["For this long after a fight presses do nothing, so you can loot before the next pull."], 130,
-		function(v) return ("%.1f s"):format(v) end)
-	sec:Check(X2, -14, L["Auto loot"], L["The game's own setting."],
-		function() return C_CVar.GetCVar("autoLootDefault") == "1" end,
-		function(v) if not InCombatLockdown() then C_CVar.SetCVar("autoLootDefault", v and "1" or "0") end end)
-
 	-- the fight: a switch per spell of the build
-	ids = Loop.Switches()
+	local packs
+	ids, packs = Loop.Switches()
 	sec = pages.fight:Section("spells", L["Spells of your build"], 10 + math.ceil(#ids / 2) * 24, "sword")
-	SpellSwitches(sec, -8, ids, X1, X2, LoopChanged)
+	SpellSwitches(sec, -8, ids, X1, X2, LoopChanged, packs)
 	local caster = false
 	local combo = false
 	for _, e in ipairs(Loop.Lines()) do
 		if e == "wand" then caster = true elseif type(e) == "table" and e[1] == "combo" then combo = true end
 	end
-	sec = pages.fight:Section("length", L["Length of your fights"], 54, "hourglass")
+	sec = pages.fight:Section("length", L["Your fights"], 54, "hourglass")
 	sec:Check(X1, -8, L["Skip slow spells in short fights"],
 		L["Damage over time and Hunter's Mark only when your enemies live long enough. Addons cannot read their health, so Mindless Grind measures how long they take to die: their health divided by your damage."],
 		Bool("smart", LoopChanged))
 	local len = sec:Text(X1, -34, "", 380)
 	w:OnRefresh(function()
-		len:SetText(L["Your fights last about %d seconds, with elites %d."]:format(Loop.Expected("normal"), Loop.Expected("elite")))
+		len:SetText(L["Your fights last about %d seconds, with %.1f enemies at once."]:format(Loop.Expected("normal"), Loop.Pack()))
 	end)
 	sec = pages.fight:Section("learn", L["Learns from you"], 54, "book")
 	sec:Check(X1, -8, L["Play the way I do"],

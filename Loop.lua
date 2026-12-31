@@ -23,7 +23,7 @@ local MACRO_MAX = 255
 local MACRO = "Mindless" -- macro names have 16 characters at most
 
 -- Off until the player switches them on: they pull more mobs, cost much mana or need longer fights.
-local OFF = { [2643] = true, [26573] = true, [5171] = true, [19306] = true }
+local OFF = { [5171] = true, [19306] = true }
 
 -- Spells that need a fight of some length to pay off, in seconds: debuffs and damage over time. Rake
 -- after the Wowhead guide, the others from their duration (about 60 % of it) or, for Hunter's Mark,
@@ -102,8 +102,28 @@ function Loop.Expected(kind)
 	return times()[kind] or FIRST[kind] or 40
 end
 
+-- How many enemies fight you at once: counted by their nameplates in every fight, averaged over the last
+-- few. The macro cannot change in combat, so the last fights decide about the next one. Without enemy
+-- nameplates it stays at one.
+local packNow = 0
+function Loop.Pack() return times().pack or 1 end
+
+local function countPack()
+	local n = 0
+	for i = 1, 40 do
+		local unit = "nameplate" .. i
+		if read(UnitCanAttack, "player", unit) and read(UnitAffectingCombat, unit)
+			and (read(UnitThreatSituation, "player", unit) or read(UnitThreatSituation, "pet", unit)) then n = n + 1 end
+	end
+	if n > packNow then packNow = n end
+end
+
+-- Close enough to hit, told by the game's own check (about 10 yards); out of combat only.
+local function close() return read(CheckInteractDistance, "target", 3) == true end
+
 -- Called often: starts the clock with a living target in combat, stops it when that target is dead.
 function Loop.Watch()
+	if InCombatLockdown() then countPack() end
 	if fightAt and cond("harm,dead") then
 		local t = GetTime() - fightAt
 		if t >= 1 and t <= 120 then
@@ -181,7 +201,8 @@ local function wants(e, id)
 end
 
 local KINDS = {
-	open = function(e) return wants(e, e[2]) and "/cast [nocombat] " .. name(e[2]) end,
+	aoe = function(e) return use(e[2]) and Loop.Pack() >= e[3] - 0.25 and "/cast " .. name(e[2]) end,
+	open = function(e) return wants(e, e[2]) and not (e.far and close()) and "/cast [nocombat] " .. name(e[2]) end,
 	cast = function(e) return wants(e, e[2]) and "/cast " .. name(e[2]) end,
 	form = function(e) return use(e[2]) and "/cast [noform] " .. name(e[2]) end,
 	once = function(e)
@@ -229,7 +250,7 @@ function Loop.FightText()
 				if use(id) then ok = false end
 			end
 			line, keep = ok and KINDS[e[1]](e), e.keep
-			main = e[1] == "combo" and e.builder() or (e[1] == "cast" or e[1] == "once") and e[2]
+			main = e[1] == "combo" and e.builder() or (e[1] == "cast" or e[1] == "once" or e[1] == "aoe") and e[2]
 		end
 		if line then
 			out[#out + 1] = { line, keep }
@@ -298,7 +319,7 @@ end
 -- Out of combat: another kind of target or a new average can change what pays off.
 local lastExpected
 function Loop.Adapt()
-	local e = math.floor(Loop.Expected())
+	local e = math.floor(Loop.Expected()) .. (close() and "c" or "f") .. math.floor(Loop.Pack() * 4)
 	if e ~= lastExpected then
 		lastExpected = e
 		fight.text = Loop.FightText()
@@ -324,7 +345,7 @@ end
 -- State between presses (all of it only matters out of combat)
 ---------------------------------------------------------------------------
 
-local st = { pocketTries = 0, openerTries = 0, lootUntil = 0, waitUntil = 0 }
+local st = { pocketTries = 0, openerTries = 0, waitUntil = 0 }
 Loop.st = st
 local tries, triedAt = {}, {} -- by step key: a step that does not work is skipped for a minute
 
@@ -340,7 +361,11 @@ function Loop.NewTarget()
 end
 
 function Loop.CombatEnded()
-	st.lootUntil = GetTime() + (db().lootPause or 0)
+	if packNow > 0 then
+		local all = times()
+		all.pack = ((all.pack or 1) + packNow) / 2
+		packNow = 0
+	end
 end
 
 function Loop.PetChanged() tries.pet = nil end
@@ -473,7 +498,6 @@ local function decide()
 	if read(UnitOnTaxi, "player") then return idle(L["On a flight"]) end
 	if busy() then return idle(L["Casting"]) end
 	local c, now = ns.Class, GetTime()
-	if now < st.lootUntil then return "loot", nil, "" end
 	local hidden = cond("stealth")
 	if not hidden then
 		local step, id, text, _, key = pet()
@@ -537,13 +561,15 @@ function Loop.Steps()
 	if sneaks and c.pocket and d.pocket and known(c.pocket) then add("pocket", "coin", L["Pocket"]) end
 	if sneaks then add("opener", "star", L["Opener"]) end
 	add("fight", "sword", L["Fight"])
-	if (d.lootPause or 0) > 0 then add("loot", "bag", L["Loot"]) end
 	return t
 end
 
--- The spells of a build's fight that get a switch, in order.
+-- The spells of a build's fight that get a switch, in order. Second: which of them are for packs.
 function Loop.Switches()
-	local list, seen = {}, {}
+	local list, seen, packs = {}, {}, {}
+	for _, e in ipairs(Loop.Lines()) do
+		if type(e) == "table" and e[1] == "aoe" then packs[e[2]] = true end
+	end
 	local function add(id)
 		if id and not seen[id] then seen[id] = true list[#list + 1] = id end
 	end
@@ -551,10 +577,11 @@ function Loop.Switches()
 		if type(e) == "table" and not (e.talent and not ns.Talents.Has(e.talent)) then
 			if e.key then add(e.key)
 			elseif e[1] == "combo" then add(e.first[1])
+			elseif e[1] == "aoe" then add(e[2])
 			elseif e[1] ~= "round" and e[1] ~= "form" and not e.keep then
 				for i = 2, #e do add(e[i]) end
 			end
 		end
 	end
-	return list
+	return list, packs
 end

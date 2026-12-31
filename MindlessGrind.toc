@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Mindless Grind
-## Notes: One button grinding for every class: one key walks you through the whole loop, from buffs and pet to target, fight and loot. Reads your talents and plays your build. One key press, one spell. /mindless
+## Notes: One button grinding for every class: one key walks you through the whole loop, from buffs and pet to target and fight. Reads your talents and plays your build. One key press, one spell. /mindless
 ## Author: Bencepo
 ## Version: @project-version@
 ## X-Website: https://bencepo.github.io
