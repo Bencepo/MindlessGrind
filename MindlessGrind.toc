@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Mindless Grind
+## Notes: One button grinding for hunters and rogues: one key walks you through the whole loop (pet, target, stealth, pick pocket, opener, fight). One key press, one spell. /mindless
+## Author: Bencepo
+## Version: @project-version@
+## X-Website: https://bencepo.github.io
+## X-License: All Rights Reserved
+## SavedVariables: MindlessGrindDB
+## IconTexture: Interface\AddOns\MindlessGrind\Icons\minimap
+## AddonCompartmentFunc: MindlessGrind_OnCompartmentClick
+## OptionalDeps: Bonanza
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+Libs\BencepoUI\BencepoUI.lua
+Locales.lua
+WhatsNew.lua
+Loop.lua
+MindlessGrind.lua

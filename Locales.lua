@@ -1,0 +1,3 @@
+-- Mindless Grind: texts. English is the source language: every key is the English text itself.
+local _, ns = ...
+ns.L = setmetatable({}, { __index = function(_, key) return key end })

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "workspace.ignoreDir": [
+    "Libs",
+    ".release",
+    "tests",
+    "web",
+    ".github",
+    "tools"
+  ],
+  "diagnostics.globals": [
+    "BINDING_HEADER_MINDLESSGRIND",
+    "CopyTable",
+    "CreateSettingsButtonInitializer",
+    "issecretvalue",
+    "Settings",
+    "SlashCmdList",
+    "ERR_ALREADY_PICKPOCKETED",
+    "GameTooltip_Hide",
+    "GetActionText",
+    "MacroFrame",
+    "MAX_ACCOUNT_MACROS",
+    "SPELL_FAILED_NOT_BEHIND",
+    "SPELL_FAILED_TARGET_NO_POCKETS"
+  ]
+}
