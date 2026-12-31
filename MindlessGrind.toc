@@ -5,6 +5,8 @@
 ## Version: @project-version@
 ## X-Website: https://bencepo.github.io
 ## X-License: All Rights Reserved
+## X-Curse-Project-ID: 1923869
+## X-Wago-ID: E6g10RG1
 ## SavedVariables: MindlessGrindDB
 ## IconTexture: Interface\AddOns\MindlessGrind\Icons\minimap
 ## AddonCompartmentFunc: MindlessGrind_OnCompartmentClick
