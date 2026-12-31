@@ -99,7 +99,7 @@ C.ROGUE = {
 	trees = { "Assassination", "Combat", "Subtlety" }, default = 2, stealth = 1784, pocket = 921,
 	anchors = { { 13741, 14144, 14138, 14128, 14177 }, { 13732, 13712, 14251, 13877, 13750 }, { 13983, 13958, 14185, 16511, 1316709 } },
 	openers = { 8676, 1833, 703 }, -- Ambush needs a dagger
-	builder = rogueBuilder, prep = {},
+	builders = { 1752, 53, 16511, 1310706 }, prep = {},
 	builds = { ROGUE, ROGUE, ROGUE },
 }
 
@@ -175,7 +175,7 @@ local CASTER = { "stop", "target", { "open", 5176 }, { "once", 8921, 5570 }, { "
 C.DRUID = {
 	trees = { "Balance", "Feral Combat", "Restoration" }, default = 2, form = feralForm, stealth = 5215, stealthForm = 768,
 	anchors = { { 16814, 16845, 16880, 5570, 24858 }, { 16934, 16947, 16940, 16972, 17007 }, { 17063, 17069, 17104, 17116, 18562 } },
-	openers = { 9005 },
+	openers = { 9005 }, builders = { 1082, 5221 },
 	prep = { { 1126, group = { 1126, 21849 }, human = true }, { 467, human = true } },
 	builds = {
 		function()

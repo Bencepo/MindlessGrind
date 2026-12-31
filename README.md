@@ -7,6 +7,7 @@
 - **The whole loop, not just a rotation.** Get ready, find a target, open, fight, loot, next.
 - **All nine classes, every talent tree.** It reads your talents, picks the priority list of your tree and adds the spells your talents bring. Respec, level up or change your weapon and it follows.
 - **Learns how long your fights last.** Damage over time and Hunter's Mark are only used when your enemies live long enough for them.
+- **Learns from you.** Fight by hand for a while and it makes a list from your own spells and order. The data stays on your computer.
 - **Made for each class.** Rogues pick pockets from Stealth before the opener, hunters and warlocks send their pet, druids fight as cat, bear or caster, casters fall back to the wand.
 - **No key binding changes.** Drop the macro on your action bar and press the key you already have there. A key of its own works too.
 - **Your loop.** A switch for every spell and buff of your build. Spells you have not learned yet are skipped.

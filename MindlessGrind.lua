@@ -34,6 +34,8 @@ local DEFAULTS = {
 	pet = true, petSpell = "auto", -- hunter, warlock
 	wand = true,         -- casters
 	smart = true,        -- slow spells only when the fight lasts long enough
+	learned = false,     -- play the list learned from fights by hand
+	learn = {},          -- see Learn.lua
 	fights = {},         -- ["Name - Realm"][kind of enemy] = seconds until it is dead
 	minimap = {},
 }
@@ -65,6 +67,7 @@ local function Build()
 end
 
 local function PreClick(_, mouse)
+	if mouse == "LeftButton" then ns.Learn.Pressed() end
 	if mouse ~= "LeftButton" or InCombatLockdown() then return end
 	if editMode then Arm("") return end
 	local step, id, text, _, key = Loop.Decide()
@@ -106,6 +109,7 @@ end
 local shown = {} -- the step the macro was set to last
 
 local function MacroPressed()
+	ns.Learn.Pressed()
 	if not InCombatLockdown() and shown.step then Loop.Pressed(shown.step, shown.id, shown.key) end
 end
 
@@ -538,6 +542,21 @@ local function BuildSettings()
 	w:OnRefresh(function()
 		len:SetText(L["Your fights last about %d seconds, with elites %d."]:format(Loop.Expected("normal"), Loop.Expected("elite")))
 	end)
+	sec = pages.fight:Section("learn", L["Learns from you"], 54, "book")
+	sec:Check(X1, -8, L["Play the way I do"],
+		L["Fight by hand for a while: Mindless Grind notes which attacks you use, how often and in which order, and makes your own list from it. Needs %d fights by hand in this build. Stays on your computer."]:format(ns.Learn.MIN),
+		Bool("learned", function() LoopChanged() ShowSettings(true) end))
+	local learned = sec:Text(X1, -34, "", 380)
+	w:OnRefresh(function()
+		local own, ownTime, loop, loopTime = ns.Learn.Stats()
+		if own < ns.Learn.MIN then
+			learned:SetText(L["Fights by hand so far: %d of %d."]:format(own, ns.Learn.MIN))
+		elseif loop < ns.Learn.MIN then
+			learned:SetText(L["By hand your fights last %.1f seconds."]:format(ownTime))
+		else
+			learned:SetText(L["By hand your fights last %.1f seconds, with the button %.1f."]:format(ownTime, loopTime))
+		end
+	end)
 	if caster or combo then
 		sec = pages.fight:Section("more", L["Details"], isRogue and 56 or 46, "sliders")
 		if caster then
@@ -581,8 +600,8 @@ local function BuildSettings()
 end
 
 -- A window for the build played now: after a change of the build it is made again.
-local function OpenSettings()
-	if settingsWin and builtFor ~= ns.Talents.Spec() then
+local function OpenSettings(again)
+	if settingsWin and (again == true or builtFor ~= ns.Talents.Spec()) then
 		settingsWin:Hide()
 		settingsWin = nil
 	end
@@ -656,6 +675,7 @@ local function RebuildSoon(delay)
 		rebuildQueued = false
 		if InCombatLockdown() then rebuildAfter = true return end
 		Loop.Forget()
+		ns.Learn.Forget()
 		ns.Talents.Read()
 		Build()
 		BuildSteps()
@@ -696,7 +716,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		pcall(HookEditMode)
 		pcall(function()
 			UI:Register(ADDON, { sv = db, theme = Theme, bugUrl = BUG_URL, site = SITE, whatsNew = ns.WhatsNew,
-				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, fights = true } } })
+				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, fights = true, learn = true } } })
 		end)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
 			"SPELLS_CHANGED", "UPDATE_MACROS", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_STEALTH", "UI_ERROR_MESSAGE", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do

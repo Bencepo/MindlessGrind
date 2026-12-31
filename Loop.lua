@@ -110,6 +110,7 @@ function Loop.Watch()
 			local all = times()
 			local old = all[fightOf]
 			all[fightOf] = old and old * 0.7 + t * 0.3 or t
+			ns.Learn.Kill(t, fightOf)
 		end
 		fightAt = nil
 	elseif not fightAt and InCombatLockdown() and cond("harm,nodead") then
@@ -152,7 +153,9 @@ end
 
 function Loop.Lines()
 	local b = ns.Class.builds[ns.Talents.Spec()]
-	return type(b) == "function" and b() or b
+	b = type(b) == "function" and b() or b
+	if ns.Learn.Ready() then return ns.Learn.Lines(b) end
+	return b
 end
 
 local function sequence(ids, stop)
@@ -171,9 +174,15 @@ local PLAIN = {
 	wand = function() return db().wand and Loop.Wand() and "/cast " .. ON .. " !" .. name(SHOOT) end,
 }
 
+-- force: a spell the player uses by hand, also when it is off by default
+local function wants(e, id)
+	if e.force then return known(id) and db().spells[id] ~= false end
+	return use(id)
+end
+
 local KINDS = {
-	open = function(e) return use(e[2]) and "/cast [nocombat] " .. name(e[2]) end,
-	cast = function(e) return use(e[2]) and "/cast " .. name(e[2]) end,
+	open = function(e) return wants(e, e[2]) and "/cast [nocombat] " .. name(e[2]) end,
+	cast = function(e) return wants(e, e[2]) and "/cast " .. name(e[2]) end,
 	form = function(e) return use(e[2]) and "/cast [noform] " .. name(e[2]) end,
 	once = function(e)
 		if e.pick then
@@ -182,7 +191,7 @@ local KINDS = {
 		end
 		local ids = {}
 		for i = 2, #e do
-			if use(e[i]) and pays(e[i]) then ids[#ids + 1] = e[i] end
+			if wants(e, e[i]) and (e.force or pays(e[i])) then ids[#ids + 1] = e[i] end
 		end
 		return #ids > 0 and sequence(ids, true)
 	end,
@@ -200,8 +209,8 @@ local KINDS = {
 		-- Slice and Dice needs a combo point, a bleed makes one
 		if ns.class == "ROGUE" and use(e.first[1]) then ids[1], ids[2] = builder, e.first[1]
 		elseif use(e.first[1]) and pays(e.first[1]) then ids[1] = e.first[1] end
-		local n = db().points
-		if builder == 1310706 then n = math.ceil(n / 2) end -- Mutilate gives two
+		local n = e.points or db().points
+		if builder == 1310706 and not e.points then n = math.ceil(n / 2) end -- Mutilate gives two
 		for _ = 1, n do ids[#ids + 1] = builder end
 		ids[#ids + 1] = finisher
 		return sequence(ids)
@@ -327,6 +336,7 @@ end
 function Loop.NewTarget()
 	st.pocketDone, st.pocketTries, st.openerTries, st.openerFailed = nil, 0, 0, nil
 	fightAt = nil
+	ns.Learn.NewTarget()
 end
 
 function Loop.CombatEnded()
@@ -338,6 +348,7 @@ function Loop.PetChanged() tries.pet = nil end
 -- A spell of the player went off.
 function Loop.Cast(spellID)
 	if issecret(spellID) or not spellID then return end
+	ns.Learn.Cast(spellID)
 	local n = name(spellID)
 	if not n then return end
 	if ns.Class.pocket and n == name(ns.Class.pocket) then

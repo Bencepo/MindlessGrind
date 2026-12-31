@@ -21,5 +21,6 @@ Locales.lua
 WhatsNew.lua
 Classes.lua
 Talents.lua
+Learn.lua
 Loop.lua
 MindlessGrind.lua
