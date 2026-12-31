@@ -19,7 +19,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Rogue, Stealth on, no target
+        1. Class and build, what you pressed
         2. Press the macro three times
         3. ...
   - type: textarea

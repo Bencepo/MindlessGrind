@@ -26,10 +26,15 @@ local DEFAULTS = {
 	scale = 1, hidden = false, compact = false, locked = false,
 	lootPause = 2,       -- seconds after a fight in which presses do nothing, to loot
 	readySound = "none", -- played when a fight ends
-	-- rogue
-	stealth = true, pocket = true, opener = "auto", builder = "sinister", points = 3, slice = false,
-	-- hunter
-	pet = true, hawk = true, mend = true, mark = true, sting = true, arcane = true, aimed = true, multi = false,
+	spec = "auto",       -- or 1, 2, 3: the talent tree to play as
+	spells = {},         -- [spellID] = false/true: the switches of spells and buffs
+	points = 3,          -- builders before the finisher (rogue, cat)
+	stealth = true, pocket = true, opener = "auto", builder = "auto", -- rogue
+	prowl = false, form = "cat", -- druid
+	pet = true, petSpell = "auto", -- hunter, warlock
+	wand = true,         -- casters
+	smart = true,        -- slow spells only when the fight lasts long enough
+	fights = {},         -- ["Name - Realm"][kind of enemy] = seconds until it is dead
 	minimap = {},
 }
 
@@ -62,9 +67,9 @@ end
 local function PreClick(_, mouse)
 	if mouse ~= "LeftButton" or InCombatLockdown() then return end
 	if editMode then Arm("") return end
-	local step, id, text = Loop.Decide()
+	local step, id, text, _, key = Loop.Decide()
 	Arm(text)
-	Loop.Pressed(step, id)
+	Loop.Pressed(step, id, key)
 end
 
 ---------------------------------------------------------------------------
@@ -101,7 +106,7 @@ end
 local shown = {} -- the step the macro was set to last
 
 local function MacroPressed()
-	if not InCombatLockdown() and shown.step then Loop.Pressed(shown.step, shown.id) end
+	if not InCombatLockdown() and shown.step then Loop.Pressed(shown.step, shown.id, shown.key) end
 end
 
 local function TakeMacro()
@@ -190,7 +195,7 @@ end
 
 local HINT = {
 	stealth = L["Go into Stealth"], target = L["Find a target"], pocket = L["Pick the pocket"],
-	opener = L["Open the fight"], fight = L["Fight"], pet = L["Get ready"], mend = L["Mend your pet"],
+	opener = L["Open the fight"], fight = L["Fight"], prep = L["Get ready"],
 	loot = L["Loot"],
 }
 
@@ -200,7 +205,7 @@ local function FightIcon()
 		local ok, v = pcall(GetMacroSpell, Loop.fight.index)
 		if ok and not (issecretvalue and issecretvalue(v)) then id = v end
 	end
-	return id or (ns.class == "ROGUE" and Loop.Builder() or Loop.S.auto)
+	return id or Loop.main
 end
 
 local function Paint(step, id, why)
@@ -236,8 +241,10 @@ local function Tick(_, elapsed)
 	since = since + elapsed
 	if since < 0.1 then return end
 	since = 0
-	local step, id, text, why = Loop.Decide()
-	shown.step, shown.id = step, id
+	Loop.Watch()
+	if not InCombatLockdown() then Loop.Adapt() end
+	local step, id, text, why, key = Loop.Decide()
+	shown.step, shown.id, shown.key = step, id, key
 	if not InCombatLockdown() then Loop.Sync(text) end
 	if panel:IsShown() then Paint(step, id, why) end
 end
@@ -340,7 +347,7 @@ local function Create()
 		if mouse == "RightButton" then ToggleSettings() end
 	end)
 	button:SetScript("OnEnter", function(self)
-		Tip(self, "Mindless Grind", L["Press again and again: each press does the next step."], L["Right-click: settings and key"])
+		Tip(self, "Mindless Grind", L["Build: %s"]:format(ns.Talents.Name(ns.Talents.Spec())), L["Press again and again: each press does the next step."], L["Right-click: settings and key"])
 	end)
 	button:SetScript("OnLeave", GameTooltip_Hide)
 
@@ -416,17 +423,31 @@ end
 
 local function LoopChanged() Build() BuildSteps() end
 
+-- Switches for a list of spells, two columns. Returns the height used.
+local function SpellSwitches(sec, y, ids, x1, x2, after)
+	for i, id in ipairs(ids) do
+		sec:Check(i % 2 == 1 and x1 or x2, y - math.floor((i - 1) / 2) * 24, Loop.Name(id) or ("Spell " .. id),
+			Loop.Known(id) and L["In your loop."] or L["Not learned yet, used as soon as you learn it."],
+			function() return Loop.On(id) end, function(v) db.spells[id] = v and true or false after() end)
+	end
+	return math.ceil(#ids / 2) * 24
+end
+
+local builtFor -- the build the settings window shows
+local ShowSettings
+
 local function BuildSettings()
+	builtFor = ns.Talents.Spec()
 	settingsWin = UI:CreateWindow({ solid = true, name = "MindlessGrindSettingsFrame", title = "Mindless Grind", addon = ADDON,
 		subtitle = VERSION, width = 420, height = 400, theme = Theme(), accent = Theme().accent,
 		db = db, posKey = "settingsPoint", bugUrl = BUG_URL, tabs = true, site = SITE })
-	local w = settingsWin
+	local w, c = settingsWin, ns.Class
 	local X1, X2 = 16, 220
 	w:Tab("loop", L["Loop"], "infinity")
 	w:Tab("look", L["Look"], "palette")
-	w:Tab("loop")
+	local pages = w:Tab("loop"):SubTabs({ { "setup", L["Setup"], "key" }, { "fight", L["Fight"], "sword" } })
 
-	local sec = w:Section("key", L["How you press it"], 62, "key")
+	local sec = pages.setup:Section("key", L["How you press it"], 62, "key")
 	local b = sec:Button(L["Macro for your bar"], 180, TakeMacro,
 		L["Puts the macro Mindless on your cursor. Drop it on any action bar slot: that slot's key now runs the loop, no key bindings change."], "grid")
 	b:SetPoint("TOPLEFT", X1, -6)
@@ -438,42 +459,100 @@ local function BuildSettings()
 		now:SetText(KeyText() and L["Your key now: %s"]:format(KeyText()) or onBar and L["The macro is on your action bar."] or L["Not set up yet"])
 	end)
 
-	if ns.class == "ROGUE" then
-		sec = w:Section("before", L["Before the fight"], 84, "eye_off")
-		sec:Check(X1, -8, L["Stealth"], L["Every pull starts from Stealth."], Bool("stealth", LoopChanged))
-		sec:Check(X2, -8, L["Pick Pocket"], L["Picks the pockets of humanoids before the opener. Stand still for it. Turn on Auto loot below."], Bool("pocket", LoopChanged))
-		sec:Dropdown(X1, -34, L["Opener"], 170, { { "auto", L["Automatic"] }, { "cheap", Loop.Name(Loop.S.cheap) or "Cheap Shot" },
-			{ "ambush", Loop.Name(Loop.S.ambush) or "Ambush" }, { "garrote", Loop.Name(Loop.S.garrote) or "Garrote" } },
-			function() return db.opener end, function(v) db.opener = v LoopChanged() end,
+	-- the build, and what goes with it
+	local rows = {}
+	local isRogue, isDruid = ns.class == "ROGUE", ns.class == "DRUID"
+	if isDruid then rows[1] = "form" elseif c.pets then rows[1] = "pets" elseif isRogue then rows[1] = "opener" end
+	sec = pages.setup:Section("build", L["Your build"], 56, "layers")
+	sec:Dropdown(X1, -6, L["Play as"], 180, function()
+		local t = ns.Talents
+		local list = { { "auto", L["Automatic (%s)"]:format(t.Name(t.spec or c.default)) } }
+		for i = 1, 3 do list[i + 1] = { i, t.Name(i) } end
+		return list
+	end, function() return db.spec end, function(v) db.spec = v LoopChanged() ShowSettings() end,
+		L["Automatic reads your talents and follows every change: the tree with the most points decides, single talents add their spells."])
+	if rows[1] == "form" then
+		sec:Dropdown(X2, -6, L["Feral fights as"], 170, { { "cat", L["Cat"] }, { "bear", L["Bear"] } }, function() return db.form end,
+			function(v) db.form = v LoopChanged() ShowSettings() end, L["Before you learn Cat Form it is the bear, before Bear Form your spells."])
+	elseif rows[1] == "pets" then
+		sec:Dropdown(X2, -6, L["Demon"], 170, function()
+			local list = { { "auto", L["Automatic"] } }
+			for _, id in ipairs(c.pets) do if Loop.Known(id) then list[#list + 1] = { id, Loop.Name(id) } end end
+			return list
+		end, function() return db.petSpell end, function(v) db.petSpell = v LoopChanged() end,
+			L["Automatic: Voidwalker, without a Soul Shard the Imp."])
+	elseif rows[1] == "opener" then
+		sec:Dropdown(X2, -6, L["Opener"], 170, function()
+			local list = { { "auto", L["Automatic"] } }
+			for _, id in ipairs(c.openers) do list[#list + 1] = { id, Loop.Name(id) or tostring(id) } end
+			return list
+		end, function() return db.opener end, function(v) db.opener = v LoopChanged() end,
 			L["Automatic: Ambush with a dagger, else Cheap Shot, else Garrote."])
-		sec = w:Section("fight", L["Fight"], 84, "sword")
-		sec:Dropdown(X1, -6, L["Combo points with"], 170, { { "sinister", Loop.Name(Loop.S.sinister) or "Sinister Strike" },
-			{ "hemo", Loop.Name(Loop.S.hemo) or "Hemorrhage" }, { "backstab", Loop.Name(Loop.S.backstab) or "Backstab" } },
-			function() return db.builder end, function(v) db.builder = v LoopChanged() end,
-			L["A spell you do not know yet is replaced by Sinister Strike."])
-		sec:Slider(X2, -8, L["Finisher after"], 1, 5, 1, function() return db.points end,
-			function(v) db.points = v LoopChanged() end, L["Strikes before Eviscerate. Fewer for mobs that die fast."], 120)
-		sec:Check(X1, -58, L["Slice and Dice"], L["Once at the start of each round, for longer fights."], Bool("slice", LoopChanged))
-	else
-		sec = w:Section("before", L["Before the fight"], 58, "users")
-		sec:Check(X1, -8, L["Call and send the pet"], L["Calls or revives your pet and sends it at your target with every pull."], Bool("pet", LoopChanged))
-		sec:Check(X2, -8, L["Mend Pet"], L["Once after every fight. Addons cannot see your pet's health in WoW Forever, so it also runs when the pet is unhurt."], Bool("mend", LoopChanged))
-		sec:Check(X1, -32, L["Aspect of the Hawk"], L["Cast when no aspect is on."], Bool("hawk", LoopChanged))
-		sec = w:Section("fight", L["Fight"], 82, "sword")
-		sec:Check(X1, -8, L["Hunter's Mark"], L["Once per target."], Bool("mark", LoopChanged))
-		sec:Check(X2, -8, L["Serpent Sting"], L["Once per target. Off saves mana on mobs that die fast."], Bool("sting", LoopChanged))
-		sec:Check(X1, -32, L["Arcane Shot"], L["Whenever it is ready."], Bool("arcane", LoopChanged))
-		sec:Check(X2, -32, L["Aimed Shot"], L["Whenever it is ready. Stand still for it."], Bool("aimed", LoopChanged))
-		sec:Check(X1, -56, L["Multi-Shot"], L["Whenever it is ready. It can pull mobs nearby."], Bool("multi", LoopChanged))
 	end
 
-	sec = w:Section("after", L["After the fight"], 54, "bag")
+	-- before the fight: buffs, pet, stealth
+	local ids = {}
+	for _, e in ipairs(c.prep) do
+		if not (e.build and e.build ~= builtFor) then ids[#ids + 1] = Loop.PrepKey(e) end
+	end
+	local extra = {}
+	if c.pet then extra[#extra + 1] = { L["Call and send the pet"], L["Calls your pet and sends it at your target with every pull."], "pet" } end
+	if isRogue then
+		extra[#extra + 1] = { L["Stealth"], L["Every pull starts from Stealth."], "stealth" }
+		extra[#extra + 1] = { L["Pick Pocket"], L["Picks the pockets of humanoids before the opener. Stand still for it. Turn on Auto loot below."], "pocket" }
+	elseif isDruid then
+		extra[#extra + 1] = { Loop.Name(c.stealth) or "Prowl", L["Cats start every pull hidden."], "prowl" }
+	end
+	local n = #ids + #extra
+	if n > 0 then
+		sec = pages.setup:Section("before", L["Before the fight"], 10 + math.ceil(n / 2) * 24, "users")
+		SpellSwitches(sec, -8, ids, X1, X2, LoopChanged)
+		for i, x in ipairs(extra) do
+			local k = #ids + i
+			sec:Check(k % 2 == 1 and X1 or X2, -8 - math.floor((k - 1) / 2) * 24, x[1], x[2], Bool(x[3], LoopChanged))
+		end
+	end
+
+	sec = pages.setup:Section("after", L["After the fight"], 54, "bag")
 	sec:Slider(X1, -8, L["Loot pause"], 0, 6, 0.5, function() return db.lootPause end,
 		function(v) db.lootPause = v BuildSteps() end, L["For this long after a fight presses do nothing, so you can loot before the next pull."], 130,
 		function(v) return ("%.1f s"):format(v) end)
 	sec:Check(X2, -14, L["Auto loot"], L["The game's own setting."],
 		function() return C_CVar.GetCVar("autoLootDefault") == "1" end,
 		function(v) if not InCombatLockdown() then C_CVar.SetCVar("autoLootDefault", v and "1" or "0") end end)
+
+	-- the fight: a switch per spell of the build
+	ids = Loop.Switches()
+	sec = pages.fight:Section("spells", L["Spells of your build"], 10 + math.ceil(#ids / 2) * 24, "sword")
+	SpellSwitches(sec, -8, ids, X1, X2, LoopChanged)
+	local caster = false
+	local combo = false
+	for _, e in ipairs(Loop.Lines()) do
+		if e == "wand" then caster = true elseif type(e) == "table" and e[1] == "combo" then combo = true end
+	end
+	sec = pages.fight:Section("length", L["Length of your fights"], 54, "hourglass")
+	sec:Check(X1, -8, L["Skip slow spells in short fights"],
+		L["Damage over time and Hunter's Mark only when your enemies live long enough. Addons cannot read their health, so Mindless Grind measures how long they take to die: their health divided by your damage."],
+		Bool("smart", LoopChanged))
+	local len = sec:Text(X1, -34, "", 380)
+	w:OnRefresh(function()
+		len:SetText(L["Your fights last about %d seconds, with elites %d."]:format(Loop.Expected("normal"), Loop.Expected("elite")))
+	end)
+	if caster or combo then
+		sec = pages.fight:Section("more", L["Details"], isRogue and 56 or 46, "sliders")
+		if caster then
+			sec:Check(X1, -12, L["Wand"], L["Shoots with your wand when nothing else can be cast, for example without mana."], Bool("wand", LoopChanged))
+		end
+		if combo then
+			sec:Slider(X1, -8, L["Finisher after"], 1, 5, 1, function() return db.points end,
+				function(v) db.points = v LoopChanged() end, L["Combo points before the finisher. Fewer for mobs that die fast."], 120)
+		end
+		if isRogue then
+			sec:Dropdown(X2, -6, L["Combo points with"], 170, { { "auto", L["Automatic"] }, { "sinister", Loop.Name(1752) or "Sinister Strike" },
+				{ "backstab", Loop.Name(53) or "Backstab" } }, function() return db.builder end, function(v) db.builder = v LoopChanged() end,
+				L["Automatic: Mutilate with two daggers, Hemorrhage if you have it, else Sinister Strike."])
+		end
+	end
 
 	w:Tab("look")
 	sec = w:Section("panel", L["Panel"], 84, "layers")
@@ -501,12 +580,24 @@ local function BuildSettings()
 	w:Footer()
 end
 
-ToggleSettings = function()
-	if not db then return end
-	if not panel then print(PREFIX .. L["Hunters and rogues only for now."]) return end
+-- A window for the build played now: after a change of the build it is made again.
+local function OpenSettings()
+	if settingsWin and builtFor ~= ns.Talents.Spec() then
+		settingsWin:Hide()
+		settingsWin = nil
+	end
 	if not settingsWin then BuildSettings() end
-	settingsWin:Toggle()
-	if settingsWin:IsShown() then settingsWin:Refresh() end
+	local w = settingsWin
+	if w then
+		w:Show()
+		w:Refresh()
+	end
+end
+ShowSettings = OpenSettings
+
+ToggleSettings = function()
+	if not panel then return end
+	if settingsWin and settingsWin:IsShown() then settingsWin:Hide() else OpenSettings() end
 end
 
 function MindlessGrind_OnCompartmentClick() ToggleSettings() end
@@ -557,15 +648,18 @@ local function HookEditMode()
 			function(v) db.scale = v Layout() end, function(v) return ("%.2f"):format(v) end } } })
 end
 
-local rebuildQueued = false
+local rebuildQueued, rebuildAfter = false, false
 local function RebuildSoon(delay)
 	if rebuildQueued then return end
 	rebuildQueued = true
 	C_Timer.After(delay, function()
 		rebuildQueued = false
+		if InCombatLockdown() then rebuildAfter = true return end
 		Loop.Forget()
+		ns.Talents.Read()
 		Build()
 		BuildSteps()
+		if settingsWin and settingsWin:IsShown() then ShowSettings() end
 	end)
 end
 
@@ -580,6 +674,7 @@ local function ScanSoon()
 	end)
 end
 
+local REBUILD = {}
 events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
@@ -592,17 +687,25 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		end
 		ns.class = UnitClassBase and UnitClassBase("player") or select(2, UnitClass("player"))
 		UI = LibStub("BencepoUI-1.0")
-		if ns.class ~= "ROGUE" and ns.class ~= "HUNTER" then return end
+		ns.Class = ns.Classes[ns.class]
+		if not ns.Class then return end
+		ns.Talents.Read()
+		Loop.FightText()
 		Create()
 		pcall(RegisterMinimap)
 		pcall(HookEditMode)
 		pcall(function()
 			UI:Register(ADDON, { sv = db, theme = Theme, bugUrl = BUG_URL, site = SITE, whatsNew = ns.WhatsNew,
-				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true } } })
+				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, fights = true } } })
 		end)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
 			"SPELLS_CHANGED", "UPDATE_MACROS", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_STEALTH", "UI_ERROR_MESSAGE", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
 			self:RegisterEvent(e)
+		end
+		-- a talent, a level or a weapon can change the build; not every client knows every event
+		for _, e in ipairs({ "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "CHARACTER_POINTS_CHANGED",
+			"PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED" }) do
+			if pcall(self.RegisterEvent, self, e) then REBUILD[e] = true end
 		end
 		self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 		self:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
@@ -620,6 +723,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if layoutPending then Layout() end
 		if buildPending then Build() end
+		if rebuildAfter then rebuildAfter = false RebuildSoon(0.5) end
 		Loop.CombatEnded()
 		if db.readySound ~= "none" then UI:PlaySound(db.readySound) end
 	elseif event == "PLAYER_TARGET_CHANGED" then
@@ -642,7 +746,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		ScanSoon()
 	elseif event == "UNIT_PET" then
 		Loop.PetChanged()
-	elseif event == "SPELLS_CHANGED" then
+	elseif event == "SPELLS_CHANGED" or REBUILD[event] then
 		RebuildSoon(1)
 	else
 		-- the macros come from the server a moment after the login: too early would make a second one

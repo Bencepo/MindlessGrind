@@ -1,10 +1,12 @@
 # Notes for Claude
 
-Mindless Grind: one-button grinding for hunters and rogues in WoW Forever (Lua 5.1). Author and rights holder: Bencepo. All rights reserved, no open-source license.
+Mindless Grind: one-button grinding for all classes in WoW Forever (Lua 5.1). Author and rights holder: Bencepo. All rights reserved, no open-source license.
 
 ## Layout
 
-- `Loop.lua`: what a press does. `Loop.Decide()` picks the step out of combat (reads only), `Loop.FightText()` builds the fixed fight macro, `Loop.Sync()` writes the character macro, `Loop.Pressed()` counts tries so the loop never gets stuck.
+- `Classes.lua`: per class the trees (anchor talents), buffs and one priority list per tree. New spells go here.
+- `Talents.lua`: reads the build through C_Traits; `Talents.Spec()`, `Talents.Has(spellID)`.
+- `Loop.lua`: what a press does. `Loop.Expected()`: measured length of fights (enemy health / own damage), `PAYS`: seconds a slow spell needs. `Loop.Decide()` picks the step out of combat (reads only), `Loop.FightText()` builds the fixed fight macro, `Loop.Sync()` writes the character macro, `Loop.Pressed()` counts tries so the loop never gets stuck.
 - `MindlessGrind.lua`: secure button, panel, action bar detection, key capture, settings, events.
 - `Libs/BencepoUI`: shared toolkit, the same file in every Bencepo addon (see TrinketDock's CLAUDE.md). `media/logo.png`: project logo, not packaged.
 
@@ -16,6 +18,7 @@ Mindless Grind: one-button grinding for hunters and rogues in WoW Forever (Lua 5
 - The macro "Mindless" (character macro) is itself the action bar button. A `/click` macro cannot work: since 11.0.2 a macro may not click a button that runs a macro. Keep the name, players have it on their bars. 255 characters at most, lines are dropped from the end.
 - `/castsequence ... , null`: the once-per-target spells, the last step never casts.
 - Spells by rank 1 ID, names from the client.
+- No heals, shields or Mend Pet in the loop: they stay the player's own (Ben, Dec 2026).
 - English only. Settings in the BencepoUI window. Sketch first for design changes.
 - `tools/taint_guard.py` and LuaLS must report zero findings. After a CHANGELOG edit run `python3 tools/whatsnew.py`.
 - Release: rename `## Unreleased` to the version and push to `main`; the workflow tags, builds and uploads (secrets `CF_API_KEY`, `WAGO_API_TOKEN`, project IDs in the .toc). It reaches players right away: only after a test in the game and Ben's go.

@@ -1,0 +1,198 @@
+-- Mindless Grind: what each class and build does
+-- Copyright (c) 2026 Bencepo. All rights reserved.
+--
+-- Per class: trees (names, anchors: talents that tell which tree is which), prep (kept up before a
+-- fight), and per tree a list of macro lines, most important first. All spells by their rank 1 ID;
+-- what is not learned or switched off is left out. Kinds of lines:
+--   target, stop (never cut a channel), attack, pet, auto (Auto Shot), wand
+--   { "open", id }      only as the pull, out of combat
+--   { "cast", id }      whenever it is ready
+--   { "once", id, ... } once per target, in this order
+--   { "combo", first = { ids }, builder = fn, finisher = fn }  builders, then the finisher
+-- Fields: unless = { ids } (left out when one of them is known), talent = id (only with the talent),
+-- when = fn, keep = true (the last to go when the macro gets longer than 255 characters).
+-- Priorities follow the Wowhead leveling guides for WoW Forever (Dec 2026), without the steps that need
+-- health, rage, energy or buffs in combat: the game does not let addons read those.
+-- Heals, Mend Pet and shields are left out on purpose: they stay the player's own (Ben, Dec 2026).
+
+local _, ns = ...
+
+local function known(id) return ns.Loop.Known(id) end
+local function has(id) return ns.Talents.Has(id) end
+
+local function firstKnown(...)
+	for i = 1, select("#", ...) do
+		local id = select(i, ...)
+		if known(id) then return id end
+	end
+end
+
+local C = {}
+ns.Classes = C
+
+---------------------------------------------------------------------------
+C.WARRIOR = {
+	trees = { "Arms", "Fury", "Protection" }, default = 1,
+	anchors = { { 12282, 16462, 12294, 12292, 1310222 }, { 12321, 12320, 23881, 12328, 1329555 }, { 12301, 12298, 23922, 12975, 12809 } },
+	prep = { { 6673 } }, -- Battle Shout: with the rage left from the last fight
+	builds = {
+		{ "target", "attack", { "open", 100 }, { "cast", 402927 }, { "cast", 5308 }, { "cast", 1310222 }, { "cast", 12294 }, { "cast", 7384 },
+			{ "once", 772 }, { "cast", 1240193, talent = 12862 }, { "cast", 78, unless = { 12294, 1310222 }, keep = true } },
+		{ "target", "attack", { "open", 100 }, { "cast", 1329555 }, { "cast", 23881 }, { "cast", 402927 }, { "cast", 7384 }, { "cast", 5308 },
+			{ "cast", 1680 }, { "once", 772 }, { "cast", 78, unless = { 23881, 1329555 }, keep = true } },
+		{ "target", "attack", { "open", 100 }, { "cast", 402927 }, { "cast", 6572 }, { "cast", 23922 }, { "cast", 2565 }, { "once", 772 },
+			{ "cast", 6343 }, { "cast", 7386 }, { "cast", 78, unless = { 7386 }, keep = true } },
+	},
+}
+
+---------------------------------------------------------------------------
+local function seal()
+	if ns.Talents.Spec() == 2 and known(1311649) then return 1311649 end
+	return firstKnown(20375, 20154, 21084)
+end
+C.PALADIN = {
+	trees = { "Holy", "Protection", "Retribution" }, default = 3,
+	anchors = { { 20205, 20262, 20216, 5923 }, { 20257, 20127, 20925, 20177, 20143 }, { 20060, 20101, 20375, 20066, 1310735 } },
+	prep = {
+		{ 7294, 465, group = { 7294, 465, 19746, 19876, 19888, 19891 } },
+		{ 19740, group = { 19740, 19742, 20217, 1038, 20911 } },
+		{ pick = seal, key = 20154, group = { 20375, 20154, 21084, 21082, 20164, 20165, 20166, 1311649 } },
+	},
+	builds = {
+		{ "target", "attack", { "cast", 24275 }, { "cast", 20473 }, { "cast", 20271 }, { "cast", 679 }, { "cast", 879 }, { "cast", 26573 }, { "once", pick = seal, key = 20154 } },
+		{ "target", "attack", { "cast", 20271 }, { "cast", 20925 }, { "cast", 679 }, { "cast", 24275 }, { "cast", 26573 }, { "cast", 879 }, { "once", pick = seal, key = 20154 } },
+		{ "target", "attack", { "cast", 24275 }, { "cast", 20271 }, { "cast", 679 }, { "cast", 879 }, { "cast", 26573 }, { "once", pick = seal, key = 20154 } },
+	},
+}
+
+---------------------------------------------------------------------------
+local RANGED = { "target", "pet", "auto", { "once", 1130, 1978 }, { "cast", 1293527 }, { "cast", 3044 }, { "cast", 2973 }, { "cast", 19434 },
+	{ "cast", 1495 }, { "cast", 2643 } }
+C.HUNTER = {
+	trees = { "Beast Mastery", "Marksmanship", "Survival" }, default = 1, pet = { 883 }, revive = 982, loneWolf = 415370,
+	anchors = { { 19552, 19583, 19577, 19574, 1293241 }, { 19498, 19407, 19416, 19461, 19503 }, { 24293, 19295, 19263, 19306, 1317257 } },
+	prep = { { 13165, group = { 13163, 13165, 13161, 5118, 13159, 20043 } } },
+	builds = {
+		RANGED, RANGED,
+		-- from Strider Kick on Survival fights up close, the shots only pull
+		function()
+			if not known(1317257) then return RANGED end
+			return { "target", "pet", { "open", 1978 }, "attack", { "once", 1130 }, { "cast", 2973 }, { "cast", 1495 }, { "cast", 1317257 },
+				{ "cast", 19306 }, { "cast", 1293527 }, { "cast", 3044 } }
+		end,
+	},
+}
+
+---------------------------------------------------------------------------
+local function dagger(slot) return ns.Loop.Dagger(slot) end
+local function rogueBuilder()
+	local want = ns.db.builder
+	if want == "backstab" and known(53) and dagger(16) then return 53 end
+	if want == "sinister" then return 1752 end
+	if known(1310706) and dagger(16) and dagger(17) then return 1310706 end
+	if known(16511) then return 16511 end
+	return 1752
+end
+local ROGUE = { "target", "attack", { "cast", 14251 }, { "combo", first = { 5171 }, builder = rogueBuilder, finisher = function() return 2098 end },
+	{ "cast", 1329283 }, { "cast", 1752, keep = true } }
+C.ROGUE = {
+	trees = { "Assassination", "Combat", "Subtlety" }, default = 2, stealth = 1784, pocket = 921,
+	anchors = { { 13741, 14144, 14138, 14128, 14177 }, { 13732, 13712, 14251, 13877, 13750 }, { 13983, 13958, 14185, 16511, 1316709 } },
+	openers = { 8676, 1833, 703 }, -- Ambush needs a dagger
+	builder = rogueBuilder, prep = {},
+	builds = { ROGUE, ROGUE, ROGUE },
+}
+
+---------------------------------------------------------------------------
+C.PRIEST = {
+	trees = { "Discipline", "Holy", "Shadow" }, default = 3,
+	anchors = { { 14524, 14523, 14531, 14751, 10060 }, { 14913, 14908, 14889, 20711, 14901 }, { 15260, 15270, 15407, 15487, 15473 } },
+	prep = { { 1243, group = { 1243, 21562 } }, { 588 }, { 15473, build = 3 } },
+	builds = {
+		{ "stop", "target", { "open", 14914 }, { "once", 589 }, { "cast", 8092 }, { "cast", 585 }, "wand" },
+		{ "stop", "target", { "open", 14914 }, { "once", 589 }, { "cast", 8092 }, { "cast", 585 }, "wand" },
+		{ "stop", "target", { "open", 8092 }, { "once", 589, 2944 }, { "cast", 8092 }, { "cast", 15407 }, { "cast", 585, unless = { 15407 } }, "wand" },
+	},
+}
+
+---------------------------------------------------------------------------
+C.SHAMAN = {
+	trees = { "Elemental", "Enhancement", "Restoration" }, default = 2,
+	anchors = { { 16039, 16035, 16164, 16089, 16166 }, { 16043, 16255, 16266, 17364, 16268 }, { 16182, 16179, 16188, 16190, 16178 } },
+	prep = {
+		{ 324, group = { 324, 408510 } },
+		{ kind = "imbue", key = 8017, pick = function()
+			if ns.Talents.Spec() == 2 then return firstKnown(8232, 8024, 8017) end
+			return firstKnown(8024, 8017)
+		end },
+	},
+	builds = {
+		{ "target", { "once", 8050 }, { "cast", 403 } },
+		{ "target", { "open", 403 }, "attack", { "cast", 17364 }, { "cast", 8042 }, { "once", 324 } },
+		{ "target", { "once", 8050 }, { "cast", 403 } },
+	},
+}
+
+---------------------------------------------------------------------------
+C.MAGE = {
+	trees = { "Arcane", "Fire", "Frost" }, default = 3,
+	anchors = { { 11237, 28574, 11210, 12043, 12042 }, { 11069, 11119, 11366, 11115, 11129 }, { 11189, 11070, 11071, 11170, 11426 } },
+	prep = {
+		{ 1459, group = { 1459, 23028 } },
+		{ key = 168, group = { 168, 7302, 6117 }, pick = function()
+			if ns.Talents.Spec() == 3 then return firstKnown(7302, 168) end
+			return firstKnown(6117, 7302, 168)
+		end },
+	},
+	builds = {
+		{ "stop", "target", { "cast", 2136 }, { "cast", 400574 }, { "cast", 5143 }, { "cast", 116, unless = { 5143 } }, { "cast", 133, unless = { 5143, 116 } }, "wand" },
+		{ "stop", "target", { "open", 11366 }, { "cast", 2136 }, { "cast", 133 }, "wand" },
+		{ "stop", "target", { "open", 116 }, { "cast", 2136 }, { "cast", 116 }, { "cast", 133, unless = { 116 } }, "wand" },
+	},
+}
+
+---------------------------------------------------------------------------
+local function drains() return UnitLevel("player") >= 30 or not ns.Loop.Wand() end
+C.WARLOCK = {
+	trees = { "Affliction", "Demonology", "Destruction" }, default = 1, pet = { 697, 688 }, pets = { 697, 688, 712, 713, 691 },
+	anchors = { { 18182, 17810, 18094, 18223, 18265 }, { 18703, 18694, 18697, 18788, 19028 }, { 17917, 17793, 17788, 17962, 17959 } },
+	prep = { { 706, 687, group = { 687, 706 } } },
+	builds = {
+		{ "stop", "target", "pet", { "once", 172, 980, 18265 }, { "cast", 689, when = drains }, { "cast", 686, when = function() return not ns.Loop.Wand() end }, "wand" },
+		{ "stop", "target", "pet", { "once", 348, 172, 980 }, { "cast", 686 }, "wand" },
+		{ "stop", "target", "pet", { "once", 348, 172, 980 }, { "cast", 17962 }, { "cast", 686 }, "wand" },
+	},
+}
+
+---------------------------------------------------------------------------
+-- Feral: cat, before Cat Form (level 20) bear, before Bear Form (level 10) caster.
+local function feralForm()
+	if ns.Talents.Spec() ~= 2 then return ns.Talents.Spec() == 1 and known(24858) and 24858 or nil end
+	if ns.db.form == "bear" and known(5487) then return firstKnown(9634, 5487) end
+	return firstKnown(768, 5487)
+end
+local CASTER = { "stop", "target", { "open", 5176 }, { "once", 8921, 5570 }, { "cast", 5176 } }
+C.DRUID = {
+	trees = { "Balance", "Feral Combat", "Restoration" }, default = 2, form = feralForm, stealth = 5215, stealthForm = 768,
+	anchors = { { 16814, 16845, 16880, 5570, 24858 }, { 16934, 16947, 16940, 16972, 17007 }, { 17063, 17069, 17104, 17116, 18562 } },
+	openers = { 9005 },
+	prep = { { 1126, group = { 1126, 21849 }, human = true }, { 467, human = true } },
+	builds = {
+		function()
+			if not has(408248) then return CASTER end
+			-- Eclipse: Wrath builds it, Starfire spends it
+			return { "stop", "target", { "open", 5176 }, { "once", 5570, 8921 }, { "round", 5176, 5176, 2912, 2912 }, { "cast", 5176 } }
+		end,
+		function()
+			local f = feralForm()
+			if f == 768 then
+				return { "target", "attack", { "form", 768 }, { "combo", first = { 1822 }, builder = function() return 1082 end,
+					finisher = function() return firstKnown(22568, 1079) end }, { "cast", 1322605 }, { "cast", 1082, keep = true } }
+			elseif f then
+				return { "target", "attack", { "form", f }, { "cast", 407995 }, { "once", 1328616 }, { "cast", 779, unless = { 407995 } }, { "cast", 6807, keep = true } }
+			end
+			return CASTER
+		end,
+		CASTER,
+	},
+}

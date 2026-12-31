@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Mindless Grind
-## Notes: One button grinding for hunters and rogues: one key walks you through the whole loop (pet, target, stealth, pick pocket, opener, fight). One key press, one spell. /mindless
+## Notes: One button grinding for every class: one key walks you through the whole loop, from buffs and pet to target, fight and loot. Reads your talents and plays your build. One key press, one spell. /mindless
 ## Author: Bencepo
 ## Version: @project-version@
 ## X-Website: https://bencepo.github.io
@@ -19,5 +19,7 @@ Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 Libs\BencepoUI\BencepoUI.lua
 Locales.lua
 WhatsNew.lua
+Classes.lua
+Talents.lua
 Loop.lua
 MindlessGrind.lua

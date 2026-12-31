@@ -1,15 +1,15 @@
 # Mindless Grind
 
-**One button for the whole grind.** Press the same key again and again: Mindless Grind picks the next step, from Stealth and Pick Pocket to the opener, the fight and a short pause to loot. For hunters and rogues in WoW Forever.
+**One button for the whole grind, for every class.** Press the same key again and again: Mindless Grind picks the next step, from buffs, pet or Stealth to the target, the fight and a short pause to loot. It reads your talents and plays your build in WoW Forever.
 
 ## What it does
 
 - **The whole loop, not just a rotation.** Get ready, find a target, open, fight, loot, next.
-- **Rogue.** Stealth, Pick Pocket on humanoids, the right opener for your weapon, combo points, Eviscerate, Riposte when it is up.
-- **Hunter.** Calls or revives your pet, sends it in, Hunter's Mark and Serpent Sting once per target, then your shots. Raptor Strike up close, Mend Pet after the fight.
+- **All nine classes, every talent tree.** It reads your talents, picks the priority list of your tree and adds the spells your talents bring. Respec, level up or change your weapon and it follows.
+- **Learns how long your fights last.** Damage over time and Hunter's Mark are only used when your enemies live long enough for them.
+- **Made for each class.** Rogues pick pockets from Stealth before the opener, hunters and warlocks send their pet, druids fight as cat, bear or caster, casters fall back to the wand.
 - **No key binding changes.** Drop the macro on your action bar and press the key you already have there. A key of its own works too.
-- **Grows with you.** Spells you have not learned yet are skipped.
-- **Your loop.** Switch off what you do not want, pick the opener, set the loot pause.
+- **Your loop.** A switch for every spell and buff of your build. Spells you have not learned yet are skipped.
 - **Farm spots.** With [Bonanza](https://www.curseforge.com/wow/addons/bonanza) a click on the place name lists spots for your level.
 
 ## How to use
@@ -20,7 +20,7 @@
 ## Good to know
 
 - One key press casts at most one spell. Nothing is cast, targeted or moved without your key press.
-- In combat the game does not let addons read health or change a button, so the fight is a fixed priority list. It does not react to low health: that part stays yours.
+- Heals, shields and Mend Pet stay yours. In combat the game does not let addons read health or change a button, so the fight is a fixed priority list that cannot react to low health.
 - You move and loot yourself. Do not use keyboard or mouse software that repeats the key for you.
 
 ## Feedback and bug reports

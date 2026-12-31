@@ -1,32 +1,35 @@
 -- Mindless Grind: the loop
 -- Copyright (c) 2026 Bencepo. All rights reserved.
 --
--- What one press does. Out of combat plain addon code picks the step (Loop.Decide) and hands its
--- macro to the secure button before the click. In combat nothing can be changed or read any more, so
--- one fixed macro runs: a cast sequence plus a priority list, where the game skips what is not ready.
+-- What one press does, from the lists in Classes.lua and the build in Talents.lua. Out of combat plain
+-- addon code picks the step (Loop.Decide) and hands its macro to the button and to the macro on the
+-- action bar. In combat nothing can be changed or read any more, so one fixed macro runs: a priority
+-- list where the game skips what is not ready.
 -- One press never casts more than one spell on the global cooldown, and nothing runs without a press.
 -- Spells are identified by spell ID; macros get the client's own name for them.
 
 local _, ns = ...
-local ipairs, pcall, select = ipairs, pcall, select
+local ipairs, pcall, select, type = ipairs, pcall, select, type
 local GetTime, InCombatLockdown = GetTime, InCombatLockdown
 local L = ns.L
 
 local Loop = {}
 ns.Loop = Loop
 
-local S = { -- rank 1 IDs
-	stealth = 1784, pocket = 921, ambush = 8676, garrote = 703, cheap = 1833,
-	sinister = 1752, backstab = 53, hemo = 16511, evis = 2098, slice = 5171, riposte = 14251,
-	auto = 75, mark = 1130, sting = 1978, arcane = 3044, aimed = 19434, multi = 2643,
-	raptor = 2973, mongoose = 1495, call = 883, revive = 982, mend = 136, hawk = 13165,
-}
-Loop.S = S
-local ASPECTS = { 13163, 13165, 13161, 5118, 13159, 20043 }
+local AUTO_SHOT, SHOOT = 75, 5019
 local HUMANOID = 7
 local TRIES = 3          -- presses in range before a step that does not work is skipped
 local MACRO_MAX = 255
 local MACRO = "Mindless" -- macro names have 16 characters at most
+
+-- Off until the player switches them on: they pull more mobs, cost much mana or need longer fights.
+local OFF = { [2643] = true, [26573] = true, [5171] = true, [19306] = true }
+
+-- Spells that need a fight of some length to pay off, in seconds: debuffs and damage over time. Rake
+-- after the Wowhead guide, the others from their duration (about 60 % of it) or, for Hunter's Mark,
+-- what the global cooldown for it costs.
+local PAYS = { [1130] = 15, [1978] = 9, [772] = 9, [589] = 10, [2944] = 10, [172] = 8, [980] = 14, [18265] = 15, [348] = 8,
+	[8050] = 6, [8921] = 6, [5570] = 7, [1822] = 6 }
 
 local issecret = issecretvalue or function() return false end
 
@@ -66,6 +69,65 @@ end
 Loop.Known = known
 function Loop.Forget() knownCache = {} end
 
+local function db() return ns.db end
+
+-- The switch of a spell.
+function Loop.On(id)
+	local v = db().spells[id]
+	if v == nil then return not OFF[id] end
+	return v
+end
+local function use(id) return id and known(id) and Loop.On(id) end
+
+-- How long a fight lasts: the addon cannot read an enemy's health, but it can measure how long your
+-- targets take to die, which is their health divided by your damage. A running average per kind of
+-- enemy (normal, elite ...) and character.
+local FIRST = { normal = 10, trivial = 4, minus = 4 } -- before the first kill; elites and the like: 40
+local fightOf, fightAt
+
+local function kindOfTarget()
+	return read(UnitClassification, "target") or "normal"
+end
+
+local function times()
+	local all = db().fights
+	local me = (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+	all[me] = all[me] or {}
+	return all[me]
+end
+
+-- Seconds a fight with this kind of enemy takes (default: the target, without one a normal enemy).
+function Loop.Expected(kind)
+	kind = kind or (cond("harm,nodead") and kindOfTarget()) or "normal"
+	return times()[kind] or FIRST[kind] or 40
+end
+
+-- Called often: starts the clock with a living target in combat, stops it when that target is dead.
+function Loop.Watch()
+	if fightAt and cond("harm,dead") then
+		local t = GetTime() - fightAt
+		if t >= 1 and t <= 120 then
+			local all = times()
+			local old = all[fightOf]
+			all[fightOf] = old and old * 0.7 + t * 0.3 or t
+		end
+		fightAt = nil
+	elseif not fightAt and InCombatLockdown() and cond("harm,nodead") then
+		fightAt, fightOf = GetTime(), kindOfTarget()
+	end
+end
+
+local function pays(id) return not (db().smart and PAYS[id]) or Loop.Expected() >= PAYS[id] end
+
+local function weapon(slot, wanted)
+	local id = read(GetInventoryItemID, "player", slot)
+	if not id then return false end
+	local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
+	return ok and class == 2 and sub == wanted
+end
+function Loop.Dagger(slot) return weapon(slot, 15) end
+function Loop.Wand() return known(SHOOT) and weapon(18, 19) end
+
 local function inRange(id) return read(C_Spell.IsSpellInRange, name(id), "target") == true end
 
 local function busy()
@@ -75,8 +137,6 @@ local function busy()
 	return ok and (issecret(a) or a ~= nil)
 end
 
-local function db() return ns.db end
-
 ---------------------------------------------------------------------------
 -- The fight: one macro, built out of combat
 ---------------------------------------------------------------------------
@@ -84,61 +144,106 @@ local function db() return ns.db end
 local TARGET = "/targetenemy [noharm][dead]"
 local ON = "[harm,nodead]"
 
-function Loop.Builder()
-	local want = db().builder
-	if want == "hemo" and known(S.hemo) then return S.hemo end
-	if want == "backstab" and known(S.backstab) then return S.backstab end
-	return S.sinister
+-- The class's pets fight along: switched on, and not a Lone Wolf hunter.
+local function withPet()
+	local c = ns.Class
+	return c.pet and db().pet and not (c.loneWolf and ns.Talents.Has(c.loneWolf))
 end
 
-local function has(id, key) return (not key or db()[key]) and known(id) end
+function Loop.Lines()
+	local b = ns.Class.builds[ns.Talents.Spec()]
+	return type(b) == "function" and b() or b
+end
 
--- Lines from most to least important; from the end they are dropped until the macro fits.
-local function rogueLines()
-	local builder = name(Loop.Builder())
-	if not builder then return {} end
-	local t = { TARGET, "/startattack " .. ON }
-	if has(S.riposte) then t[#t + 1] = "/cast " .. name(S.riposte) end
-	if known(S.evis) then
-		local seq = {}
-		if has(S.slice, "slice") then
-			seq[1], seq[2] = builder, name(S.slice)
+local function sequence(ids, stop)
+	local seq = {}
+	for _, id in ipairs(ids) do seq[#seq + 1] = name(id) end
+	if stop then seq[#seq + 1] = "null" end -- a step that never casts: the rest of the fight waits here
+	return "/castsequence " .. ON .. " reset=target " .. table.concat(seq, ", ")
+end
+
+local PLAIN = {
+	target = function() return TARGET end,
+	stop = function() return "/stopmacro [channeling]" end,
+	attack = function() return "/startattack " .. ON end,
+	pet = function() return withPet() and "/petattack " .. ON end,
+	auto = function() return known(AUTO_SHOT) and "/cast " .. ON .. " !" .. name(AUTO_SHOT) end,
+	wand = function() return db().wand and Loop.Wand() and "/cast " .. ON .. " !" .. name(SHOOT) end,
+}
+
+local KINDS = {
+	open = function(e) return use(e[2]) and "/cast [nocombat] " .. name(e[2]) end,
+	cast = function(e) return use(e[2]) and "/cast " .. name(e[2]) end,
+	form = function(e) return use(e[2]) and "/cast [noform] " .. name(e[2]) end,
+	once = function(e)
+		if e.pick then
+			local id = e.pick()
+			return id and Loop.On(e.key) and sequence({ id }, true)
 		end
-		for _ = 1, db().points do seq[#seq + 1] = builder end
-		seq[#seq + 1] = name(S.evis)
-		t[#t + 1] = "/castsequence " .. ON .. " reset=target " .. table.concat(seq, ", ")
-	end
-	-- also the way out when the finisher has no combo points (all builders missed), and in front of
-	-- the target when Backstab does not work
-	t[#t + 1] = "/cast " .. ON .. " " .. name(S.sinister)
-	return t
-end
-
-local function hunterLines()
-	local t = { TARGET }
-	if db().pet then t[#t + 1] = "/petattack " .. ON end
-	if name(S.auto) then t[#t + 1] = "/cast " .. ON .. " !" .. name(S.auto) end
-	local once = {}
-	if has(S.mark, "mark") then once[#once + 1] = name(S.mark) end
-	if has(S.sting, "sting") then once[#once + 1] = name(S.sting) end
-	if #once > 0 then
-		-- once per target: the sequence then waits on a step that never casts
-		once[#once + 1] = "null"
-		t[#t + 1] = "/castsequence " .. ON .. " reset=target " .. table.concat(once, ", ")
-	end
-	for _, e in ipairs({ { S.arcane, "arcane" }, { S.raptor }, { S.aimed, "aimed" }, { S.multi, "multi" }, { S.mongoose } }) do
-		if has(e[1], e[2]) then t[#t + 1] = "/cast " .. name(e[1]) end
-	end
-	return t
-end
+		local ids = {}
+		for i = 2, #e do
+			if use(e[i]) and pays(e[i]) then ids[#ids + 1] = e[i] end
+		end
+		return #ids > 0 and sequence(ids, true)
+	end,
+	round = function(e)
+		local ids = {}
+		for i = 2, #e do
+			if known(e[i]) then ids[#ids + 1] = e[i] end
+		end
+		return #ids > 0 and sequence(ids)
+	end,
+	combo = function(e)
+		local builder, finisher = e.builder(), e.finisher()
+		if not (builder and known(builder) and finisher and known(finisher)) then return nil end
+		local ids = { }
+		-- Slice and Dice needs a combo point, a bleed makes one
+		if ns.class == "ROGUE" and use(e.first[1]) then ids[1], ids[2] = builder, e.first[1]
+		elseif use(e.first[1]) and pays(e.first[1]) then ids[1] = e.first[1] end
+		local n = db().points
+		if builder == 1310706 then n = math.ceil(n / 2) end -- Mutilate gives two
+		for _ = 1, n do ids[#ids + 1] = builder end
+		ids[#ids + 1] = finisher
+		return sequence(ids)
+	end,
+}
 
 function Loop.FightText()
-	local lines = ns.class == "ROGUE" and rogueLines() or hunterLines()
-	table.insert(lines, 1, ns.class == "ROGUE" and "#showtooltip " .. (name(Loop.Builder()) or "") or "#showtooltip")
-	local text = table.concat(lines, "\n")
-	while #text > MACRO_MAX and #lines > 1 do
-		lines[#lines] = nil
-		text = table.concat(lines, "\n")
+	local out, icon = {}, nil
+	for _, e in ipairs(Loop.Lines()) do
+		local line, keep, main
+		if type(e) == "string" then
+			line, keep = PLAIN[e](), true
+		else
+			local ok = not (e.talent and not ns.Talents.Has(e.talent)) and not (e.when and not e.when())
+			for _, id in ipairs(e.unless or {}) do
+				if use(id) then ok = false end
+			end
+			line, keep = ok and KINDS[e[1]](e), e.keep
+			main = e[1] == "combo" and e.builder() or (e[1] == "cast" or e[1] == "once") and e[2]
+		end
+		if line then
+			out[#out + 1] = { line, keep }
+			icon = icon or main
+		end
+	end
+	Loop.main = icon or AUTO_SHOT
+	local function join()
+		local t = { "#showtooltip" .. (icon and name(icon) and " " .. name(icon) or "") }
+		for _, l in ipairs(out) do t[#t + 1] = l[1] end
+		return table.concat(t, "\n")
+	end
+	local text = join()
+	while #text > MACRO_MAX do
+		-- the icon first, then the least important line that may go
+		if icon then
+			icon = nil
+		else
+			local i = #out
+			while i > 1 and out[i][2] do i = i - 1 end
+			table.remove(out, i > 1 and i or #out)
+		end
+		text = join()
 	end
 	return text
 end
@@ -181,6 +286,16 @@ function Loop.Sync(text)
 	return select(3, GetMacroInfo(index)) == text
 end
 
+-- Out of combat: another kind of target or a new average can change what pays off.
+local lastExpected
+function Loop.Adapt()
+	local e = math.floor(Loop.Expected())
+	if e ~= lastExpected then
+		lastExpected = e
+		fight.text = Loop.FightText()
+	end
+end
+
 -- Returns false when it has to wait for the end of combat.
 function Loop.Build()
 	if InCombatLockdown() then return false end
@@ -200,34 +315,34 @@ end
 -- State between presses (all of it only matters out of combat)
 ---------------------------------------------------------------------------
 
-local st = { pocketTries = 0, openerTries = 0, petTries = 0, hawkTries = 0, mendTries = 0,
-	petAt = 0, hawkAt = 0, mendAt = 0, lootUntil = 0, waitUntil = 0 }
+local st = { pocketTries = 0, openerTries = 0, lootUntil = 0, waitUntil = 0 }
 Loop.st = st
+local tries, triedAt = {}, {} -- by step key: a step that does not work is skipped for a minute
+
+local function left(key, most)
+	if triedAt[key] and GetTime() - triedAt[key] > 60 then tries[key] = nil end
+	return (tries[key] or 0) < (most or TRIES)
+end
 
 function Loop.NewTarget()
 	st.pocketDone, st.pocketTries, st.openerTries, st.openerFailed = nil, 0, 0, nil
+	fightAt = nil
 end
 
 function Loop.CombatEnded()
 	st.lootUntil = GetTime() + (db().lootPause or 0)
-	st.mend = ns.class == "HUNTER" and db().mend or nil
-	st.mendTries = 0
 end
 
-function Loop.PetChanged() st.petTries = 0 end
+function Loop.PetChanged() tries.pet = nil end
 
 -- A spell of the player went off.
 function Loop.Cast(spellID)
 	if issecret(spellID) or not spellID then return end
 	local n = name(spellID)
 	if not n then return end
-	if n == name(S.pocket) then
+	if ns.Class.pocket and n == name(ns.Class.pocket) then
 		st.pocketDone = true
 		st.waitUntil = GetTime() + 0.5 -- the loot comes a moment later; an opener now would lose it
-	elseif n == name(S.mend) then
-		st.mend = nil
-	elseif n == name(S.hawk) then
-		st.hawkTries = 0
 	end
 end
 
@@ -245,150 +360,190 @@ end
 -- Out of combat: which step comes next
 ---------------------------------------------------------------------------
 
-local function daggerInHand()
-	local id = read(GetInventoryItemID, "player", 16)
-	if not id then return false end
-	local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
-	return ok and class == 2 and sub == 15
+-- Names of the player's buffs, read at most once a second; nil when the game hides them.
+local buffs, buffsAt = {}, -1
+local function readBuffs()
+	local now = GetTime()
+	if now - buffsAt < 1 then return buffs end
+	buffsAt, buffs = now, {}
+	for i = 1, 60 do
+		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+		if not ok or issecret(aura) then buffs = nil break end
+		if not aura then break end
+		if issecret(aura.name) then buffs = nil break end
+		buffs[aura.name] = true
+	end
+	return buffs
+end
+
+local function buffed(ids)
+	local b = readBuffs()
+	if not b then return true end -- hidden: do not guess
+	for _, id in ipairs(ids) do
+		if b[name(id) or ""] then return true end
+	end
+	return false
+end
+
+-- The key of a prep entry's switch.
+function Loop.PrepKey(e) return e.key or e[1] end
+
+local function prep()
+	for _, e in ipairs(ns.Class.prep) do
+		local key = Loop.PrepKey(e)
+		if Loop.On(key) and left(key) and not (e.build and e.build ~= ns.Talents.Spec()) then
+			local id
+			if e.pick then id = e.pick() else
+				for _, c in ipairs(e) do
+					if known(c) then id = c break end
+				end
+			end
+			if id then
+				local missing
+				if e.kind == "imbue" then
+					missing = read(GetWeaponEnchantInfo) == false
+				else
+					missing = not buffed(e.group or { id })
+				end
+				if missing then
+					return "prep", id, (e.human and "/cancelform [form]\n" or "") .. "/cast " .. name(id), nil, key
+				end
+			end
+		end
+	end
+end
+
+local function pet()
+	if not withPet() then return end
+	local c = ns.Class
+	if cond("@pet,dead") and c.revive and known(c.revive) and left("pet", 4) then
+		return "prep", c.revive, "/cast " .. name(c.revive), nil, "pet"
+	elseif cond("nopet") and left("pet", 4) then
+		local first, second = c.pet[1], c.revive or c.pet[2]
+		if c.pets and db().petSpell ~= "auto" and known(db().petSpell) then first = db().petSpell end
+		if not known(first) then first = second end
+		if not (first and known(first)) then return end
+		-- after two failures: a dead pet that vanished needs Revive Pet, a warlock without a shard the Imp
+		local id = ((tries.pet or 0) >= 2 and second and known(second)) and second or first
+		return "prep", id, "/cast " .. name(id), nil, "pet"
+	end
 end
 
 -- The opener as a spell ID, nil when none is known.
 function Loop.Opener()
 	local want = db().opener
-	if want ~= "auto" and S[want] and known(S[want]) and (want ~= "ambush" or daggerInHand()) then return S[want] end
-	if known(S.ambush) and daggerInHand() then return S.ambush end
-	if known(S.cheap) then return S.cheap end
-	if known(S.garrote) then return S.garrote end
+	if ns.class == "ROGUE" and type(want) == "number" and known(want) and (want ~= 8676 or Loop.Dagger(16)) then return want end
+	for _, id in ipairs(ns.Class.openers or {}) do
+		if known(id) and (id ~= 8676 or Loop.Dagger(16)) then return id end
+	end
+end
+
+-- Pulls start hidden: rogues, and cats who want to.
+function Loop.Sneaks()
+	local c = ns.Class
+	if not (c.stealth and known(c.stealth)) then return false end
+	if c.stealthForm then return db().prowl and c.form() == c.stealthForm end
+	return db().stealth
 end
 
 local function wantsPocket()
-	if not db().pocket or not known(S.pocket) or st.pocketDone or st.pocketTries >= TRIES then return false end
-	local kind, id = read(UnitCreatureType, "target")
-	return kind == nil or id == nil or id == HUMANOID -- hidden by the game: just try
+	local id = ns.Class.pocket
+	if not (id and db().pocket and known(id)) or st.pocketDone or st.pocketTries >= TRIES then return false end
+	local kind, kindID = read(UnitCreatureType, "target")
+	return kind == nil or kindID == nil or kindID == HUMANOID -- hidden by the game: just try
 end
 
--- true: an aspect is on, or the game does not say
-local aspectAt, aspectOn = 0, true
-local function aspectActive()
-	local now = GetTime()
-	if now - aspectAt < 1 then return aspectOn end
-	aspectAt, aspectOn = now, false
-	for i = 1, 40 do
-		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
-		if not ok or issecret(aura) then aspectOn = true break end
-		if not aura then break end
-		local n = aura.name
-		if issecret(n) then aspectOn = true break end
-		for _, id in ipairs(ASPECTS) do
-			if n == name(id) then aspectOn = true end
-		end
-		if aspectOn then break end
+local function idle(why) return "idle", nil, "", why end
+
+local function decide()
+	if InCombatLockdown() then return "fight" end
+	if UnitIsDeadOrGhost("player") then return idle(L["You are dead"]) end
+	if IsMounted() then return idle(L["Mounted"]) end
+	if read(UnitOnTaxi, "player") then return idle(L["On a flight"]) end
+	if busy() then return idle(L["Casting"]) end
+	local c, now = ns.Class, GetTime()
+	if now < st.lootUntil then return "loot", nil, "" end
+	local hidden = cond("stealth")
+	if not hidden then
+		local step, id, text, _, key = pet()
+		if not step then step, id, text, _, key = prep() end
+		if step then return step, id, text, nil, key end
 	end
-	return aspectOn
-end
-
-local function rogue(target)
-	if db().stealth and known(S.stealth) then
-		if not cond("stealth") then return "stealth", S.stealth, "/cast [nostealth,nocombat] " .. name(S.stealth) end
+	local form = c.form and c.form()
+	if form and Loop.On(form) and cond("noform") and left("form") then
+		return "prep", form, "/cast " .. name(form), nil, "form"
+	end
+	local target = cond("harm,nodead")
+	if Loop.Sneaks() then
+		if not hidden then return "stealth", c.stealth, "/cast [nostealth,nocombat] " .. name(c.stealth) end
 		if not target then return "target", nil, TARGET end
-		if GetTime() < st.waitUntil then return "pocket", S.pocket, "" end
-		if wantsPocket() then return "pocket", S.pocket, "/cast " .. ON .. " " .. name(S.pocket) end
+		if now < st.waitUntil then return "pocket", c.pocket, "" end
+		if wantsPocket() then return "pocket", c.pocket, "/cast " .. ON .. " " .. name(c.pocket) end
 		local opener = Loop.Opener()
 		if opener and not st.openerFailed and st.openerTries < TRIES then
 			return "opener", opener, "/cast " .. ON .. " " .. name(opener)
 		end
-		return "opener", Loop.Builder()
+		return "opener", Loop.main
 	end
 	if not target then return "target", nil, TARGET end
-	return "fight", Loop.Builder()
-end
-
-local function hunter(target)
-	local d, now = db(), GetTime()
-	if d.pet and known(S.call) then
-		if now - st.petAt > 60 then st.petTries = 0 end
-		if cond("@pet,dead") and known(S.revive) and st.petTries < 4 then
-			return "pet", S.revive, "/cast " .. name(S.revive)
-		elseif cond("nopet") and st.petTries < 4 then
-			-- a pet that died and vanished only answers to Revive Pet
-			local id = (st.petTries >= 2 and known(S.revive)) and S.revive or S.call
-			return "pet", id, "/cast " .. name(id)
-		end
-	end
-	if st.mend and known(S.mend) and cond("@pet,exists,nodead") and st.mendTries < TRIES then
-		return "mend", S.mend, "/cast " .. name(S.mend)
-	end
-	if now < st.lootUntil then return "loot", nil, "" end
-	if d.hawk and known(S.hawk) then
-		if now - st.hawkAt > 60 then st.hawkTries = 0 end
-		if st.hawkTries < TRIES and not aspectActive() then
-			return "pet", S.hawk, "/cast " .. name(S.hawk)
-		end
-	end
-	return target and "fight" or "target", target and (known(S.arcane) and S.arcane or S.auto) or S.mark
-end
-
-local function decide()
-	if InCombatLockdown() then return "fight" end
-	if UnitIsDeadOrGhost("player") then return "idle", nil, "", L["You are dead"] end
-	if IsMounted() then return "idle", nil, "", L["Mounted"] end
-	if read(UnitOnTaxi, "player") then return "idle", nil, "", L["On a flight"] end
-	if busy() then return "idle", nil, "", L["Casting"] end
-	local target = cond("harm,nodead")
-	if ns.class == "ROGUE" then
-		if GetTime() < st.lootUntil then return "loot", nil, "" end
-		return rogue(target)
-	end
-	return hunter(target)
+	return "fight", Loop.main
 end
 
 -- step key, spell ID for the icon, macro text (nil: the fight macro; without a cast when there is
--- nothing to do now), reason. Reads only, so the panel can ask at any time.
+-- nothing to do now), reason, key for counting tries. Reads only, so the panel can ask at any time.
 function Loop.Decide()
-	local step, id, text, why = decide()
+	local step, id, text, why, key = decide()
 	if text then
 		-- the icon on the action bar shows the step
-		local n = name(id or (ns.class == "ROGUE" and S.stealth or S.auto))
+		local n = name(id or ns.Class.stealth or Loop.main or AUTO_SHOT)
 		text = "#showtooltip " .. (n or "") .. (text ~= "" and "\n" .. text or "")
 	end
-	return step, id, text, why
+	return step, id, text, why, key
 end
 
 -- Counts a press of a step that may never work, so the loop cannot get stuck on it.
-function Loop.Pressed(step, id)
+function Loop.Pressed(step, id, key)
 	local now = GetTime()
 	if now - (st.pressedAt or 0) < 0.2 then return end -- one press can be reported twice
 	st.pressedAt = now
-	if step == "pocket" and now >= st.waitUntil then
-		if inRange(S.pocket) then st.pocketTries = st.pocketTries + 1 end
-	elseif step == "opener" and id and id ~= Loop.Builder() then
+	if key then
+		if now - (triedAt[key] or 0) > 1.5 then tries[key], triedAt[key] = (tries[key] or 0) + 1, now end
+	elseif step == "pocket" and now >= st.waitUntil then
+		if inRange(ns.Class.pocket) then st.pocketTries = st.pocketTries + 1 end
+	elseif step == "opener" and id and id ~= Loop.main then
 		if inRange(id) then st.openerTries = st.openerTries + 1 end
-	elseif step == "pet" then
-		local tries, at = "petTries", "petAt"
-		if id == S.hawk then tries, at = "hawkTries", "hawkAt" end
-		if now - st[at] > 1.5 then st[tries], st[at] = st[tries] + 1, now end
-	elseif step == "mend" and now - st.mendAt > 1.5 then
-		st.mendTries, st.mendAt = st.mendTries + 1, now
 	end
 end
 
 -- The steps shown on the panel: { key, icon of the toolkit's art, label }
 function Loop.Steps()
-	local d, t = db(), {}
+	local c, d, t = ns.Class, db(), {}
 	local function add(key, icon, label) t[#t + 1] = { key, icon, label } end
-	if ns.class == "ROGUE" then
-		local sneaky = d.stealth and known(S.stealth)
-		if sneaky then add("stealth", "eye_off", L["Stealth"]) end
-		add("target", "target", L["Target"])
-		if sneaky and d.pocket and known(S.pocket) then add("pocket", "coin", L["Pocket"]) end
-		if sneaky then add("opener", "star", L["Opener"]) end
-		add("fight", "sword", L["Fight"])
-	else
-		if (d.pet and known(S.call)) or (d.hawk and known(S.hawk)) then add("pet", "users", L["Prepare"]) end
-		add("target", "target", L["Pull"])
-		add("fight", "sword", L["Fight"])
-		if d.mend and known(S.mend) then add("mend", "droplet", L["Mend"]) end
-	end
+	local sneaks = Loop.Sneaks()
+	if #c.prep > 0 or withPet() then add("prep", "users", L["Prepare"]) end
+	if sneaks then add("stealth", "eye_off", L["Stealth"]) end
+	add("target", "target", L["Target"])
+	if sneaks and c.pocket and d.pocket and known(c.pocket) then add("pocket", "coin", L["Pocket"]) end
+	if sneaks then add("opener", "star", L["Opener"]) end
+	add("fight", "sword", L["Fight"])
 	if (d.lootPause or 0) > 0 then add("loot", "bag", L["Loot"]) end
 	return t
+end
+
+-- The spells of a build's fight that get a switch, in order.
+function Loop.Switches()
+	local list, seen = {}, {}
+	local function add(id)
+		if id and not seen[id] then seen[id] = true list[#list + 1] = id end
+	end
+	for _, e in ipairs(Loop.Lines()) do
+		if type(e) == "table" and not (e.talent and not ns.Talents.Has(e.talent)) then
+			if e.key then add(e.key)
+			elseif e[1] == "combo" then add(e.first[1])
+			elseif e[1] ~= "round" and e[1] ~= "form" and not e.keep then
+				for i = 2, #e do add(e[i]) end
+			end
+		end
+	end
+	return list
 end
