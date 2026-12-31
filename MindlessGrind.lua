@@ -249,6 +249,10 @@ local function Tick(_, elapsed)
 	shown.step, shown.id, shown.key = step, id, key
 	if not InCombatLockdown() then Loop.Sync(text) end
 	if panel:IsShown() then Paint(step, id, why) end
+	if ns.Learn.changed then
+		ns.Learn.changed = false
+		if settingsWin and settingsWin:IsShown() then settingsWin:Refresh() end -- counts while you watch
+	end
 end
 
 local function PaintSpot()
@@ -624,6 +628,7 @@ SlashCmdList.MINDLESSGRIND = function(msg)
 		TakeMacro()
 	elseif panel and msg == "debug" then
 		print(PREFIX .. "\n" .. Loop.fight.text)
+		print(PREFIX .. "last kill: " .. (ns.Learn.last or "none") .. "; by hand " .. ns.Learn.Stats())
 	else
 		ToggleSettings()
 	end
@@ -744,7 +749,10 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		Loop.Cast(arg3)
 		Soon()
 	elseif event == "UNIT_SPELLCAST_FAILED" then
-		if shown.id and not (issecretvalue and issecretvalue(arg3)) and arg3 and Loop.Name(arg3) == Loop.Name(shown.id) then MacroPressed() end
+		if shown.id and not (issecretvalue and issecretvalue(arg3)) and arg3 and Loop.Name(arg3) == Loop.Name(shown.id) and not InCombatLockdown() then
+			-- can be the player's own key as well: says nothing about who plays this fight
+			Loop.Pressed(shown.step, shown.id, shown.key)
+		end
 	elseif event == "UI_ERROR_MESSAGE" then
 		Loop.Error(arg2)
 		Soon()

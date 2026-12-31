@@ -84,6 +84,7 @@ local function use(id) return id and known(id) and Loop.On(id) end
 -- enemy (normal, elite ...) and character.
 local FIRST = { normal = 10, trivial = 4, minus = 4 } -- before the first kill; elites and the like: 40
 local fightOf, fightAt
+local alive, plate -- the target was seen alive; its nameplate, to look at it after the target changed
 
 local function kindOfTarget()
 	return read(UnitClassification, "target") or "normal"
@@ -112,6 +113,7 @@ local function countPack()
 	local n = 0
 	for i = 1, 40 do
 		local unit = "nameplate" .. i
+		if read(UnitIsUnit, unit, "target") then plate = unit end
 		if read(UnitCanAttack, "player", unit) and read(UnitAffectingCombat, unit)
 			and (read(UnitThreatSituation, "player", unit) or read(UnitThreatSituation, "pet", unit)) then n = n + 1 end
 	end
@@ -121,20 +123,29 @@ end
 -- Close enough to hit, told by the game's own check (about 10 yards); out of combat only.
 local function close() return read(CheckInteractDistance, "target", 3) == true end
 
+-- The target died. Without a clock it died to the first hit.
+local function killed()
+	if fightAt or alive and ns.Learn.Any() then
+		local t = math.max(fightAt and GetTime() - fightAt or 0, 1)
+		local kind = fightOf or "normal"
+		if t <= 120 then
+			local all = times()
+			local old = all[kind]
+			all[kind] = old and old * 0.7 + t * 0.3 or t
+			ns.Learn.Kill(t, kind)
+		end
+	end
+	fightAt, alive = nil, false
+end
+
 -- Called often: starts the clock with a living target in combat, stops it when that target is dead.
 function Loop.Watch()
 	if InCombatLockdown() then countPack() end
-	if fightAt and cond("harm,dead") then
-		local t = GetTime() - fightAt
-		if t >= 1 and t <= 120 then
-			local all = times()
-			local old = all[fightOf]
-			all[fightOf] = old and old * 0.7 + t * 0.3 or t
-			ns.Learn.Kill(t, fightOf)
-		end
-		fightAt = nil
-	elseif not fightAt and InCombatLockdown() and cond("harm,nodead") then
-		fightAt, fightOf = GetTime(), kindOfTarget()
+	if cond("dead") then
+		killed()
+	elseif cond("harm,nodead") then
+		if not alive then alive, fightOf = true, kindOfTarget() end
+		if not fightAt and InCombatLockdown() then fightAt = GetTime() end
 	end
 end
 
@@ -356,8 +367,11 @@ end
 
 function Loop.NewTarget()
 	st.pocketDone, st.pocketTries, st.openerTries, st.openerFailed = nil, 0, 0, nil
-	fightAt = nil
+	-- the game can take the next enemy at once: did the last one die?
+	if plate and read(UnitIsDead, plate) then killed() end
+	fightAt, plate, alive = nil, nil, false
 	ns.Learn.NewTarget()
+	Loop.Watch()
 end
 
 function Loop.CombatEnded()

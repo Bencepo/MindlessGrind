@@ -21,14 +21,14 @@ local issecret = issecretvalue or function() return false end
 local casts, byLoop = {}, false
 
 -- One ID for all ranks of a spell: the first one seen in this build's data or the class lists.
-local ids
+local ids, listed = nil, {}
 local function baseID(spellID)
 	local Loop = ns.Loop
 	if not ids then
-		ids = {}
+		ids, listed = {}, {}
 		local function add(id)
 			local n = type(id) == "number" and Loop.Name(id)
-			if n and not ids[n] then ids[n] = id end
+			if n and not ids[n] then ids[n], listed[id] = id, true end
 		end
 		for _, b in ipairs(ns.Class.builds) do
 			for _, e in ipairs(type(b) == "function" and b() or b) do
@@ -63,15 +63,22 @@ function Learn.NewTarget() casts, byLoop = {}, false end
 -- The button or the macro was pressed in this fight.
 function Learn.Pressed() byLoop = true end
 
+function Learn.Any() return #casts > 0 end
+
 function Learn.Cast(spellID)
 	if issecret(spellID) or not spellID or AUTO[spellID] then return end
 	local ok, harmful = pcall(C_Spell.IsSpellHarmful, spellID)
-	if not ok or issecret(harmful) or not harmful then return end -- buffs, heals and the like are not learned
-	casts[#casts + 1] = baseID(spellID)
+	local id = baseID(spellID)
+	-- buffs, heals and the like are not learned; the game does not call attacks around you harmful, the class list knows them
+	if id and (listed[id] or ok and not issecret(harmful) and harmful) then casts[#casts + 1] = id end
 end
 
+local ELITE = { elite = true, rareelite = true, worldboss = true }
+
 function Learn.Kill(seconds, kind)
-	if kind == "normal" and #casts > 0 then
+	Learn.last = ("%s, %s, %d attacks"):format(kind, byLoop and "button" or "by hand", #casts)
+	Learn.changed = true
+	if not ELITE[kind] and #casts > 0 then
 		local d = data(true)
 		local side = byLoop and d.loop or d.own
 		if side.n >= KEEP then
