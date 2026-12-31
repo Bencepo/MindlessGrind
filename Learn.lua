@@ -123,7 +123,7 @@ function Learn.Lines(base)
 				taken[id] = true
 			end
 			local f = own.s[e.finisher() or 0]
-			taken[e.finisher() or 0] = true
+			taken[e.finisher() or 0], taken[e.first[1]] = true, true
 			combo = { "combo", first = e.first, finisher = e.finisher, builder = function() return builder end,
 				points = f and most > 0 and math.max(1, math.min(5, math.floor(most / f[1] + 0.5))) or nil }
 		end
