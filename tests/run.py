@@ -179,6 +179,10 @@ body=lambda:[m[2] for m in g.MACROS.values() if m[1]=='MG totems'][0]
 old=body(); g.KN[8075]=True; L.execute('ev("SPELLS_CHANGED") timers()'); assert body()!=old and 'Spell8075' in body()
 L.execute('for _,m in ipairs(MACROS) do if m[1]=="MG totems" then m[2]="/mine" end end KN[8512]=true ev("SPELLS_CHANGED") timers()'); assert body()=='/mine'
 n=len(list(g.MACROS)); g.COMBAT=True; M.MakeAll(); g.COMBAT=False; assert len(list(g.MACROS))==n; print('macros: OK')
+# updated with /reload only: the new file is missing
+full=src; exec(src.replace("'Macros.lua',",""))
+L,g,ns=run('ROGUE',CL['ROGUE']); assert ns.Macros is None
+L.execute('ev("PLAYER_ENTERING_WORLD") timers() timers() SlashCmdList.MINDLESSGRIND("macros") EV.scripts.OnUpdate(EV,1)'); exec(full); print('without Macros.lua: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')
 a=ns.Classes.DRUID.anchors; g.NODES=L.table_from([L.table_from(n) for n in [(1,a[1][1],5),(2,a[2][1],1),(3,a[3][1],0)]])

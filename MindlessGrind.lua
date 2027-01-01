@@ -8,6 +8,7 @@ local ADDON, ns = ...
 local ipairs, pairs, pcall, type = ipairs, pairs, pcall, type
 local InCombatLockdown = InCombatLockdown
 local L, Loop, Kills, Symbol, Macros = ns.L, ns.Loop, ns.Kills, ns.Symbol, ns.Macros
+-- Macros is nil after an update with /reload only: the game finds new files when it starts.
 
 local VERSION = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version") or ""
 if VERSION:find("@") then VERSION = "dev" end
@@ -437,7 +438,7 @@ local function BuildSettings()
 	local w, c = settingsWin, ns.Class
 	local X1, X2 = 16, 220
 	w:Tab("loop", L["Loop"], "infinity")
-	w:Tab("macros", L["Macros"], "grid")
+	if Macros then w:Tab("macros", L["Macros"], "grid") end
 	w:Tab("fun", L["Streaks"], "skull")
 	w:Tab("ranks", L["Ranks"], "star")
 	w:Tab("look", L["Look"], "palette")
@@ -565,8 +566,10 @@ local function BuildSettings()
 		end
 	end
 
-	w:Tab("macros")
-	builtMacros = MacroPage(w)
+	if Macros then
+		w:Tab("macros")
+		builtMacros = MacroPage(w)
+	end
 
 	w:Tab("fun")
 	local function none() end
@@ -662,7 +665,7 @@ end
 
 -- A window for the build played now: after a change of the build it is made again.
 local function OpenSettings(again)
-	if settingsWin and (again == true or builtFor ~= ns.Talents.Spec() or builtMacros ~= Macros.Sign()) then
+	if settingsWin and (again == true or builtFor ~= ns.Talents.Spec() or Macros and builtMacros ~= Macros.Sign()) then
 		settingsWin:Hide()
 		settingsWin = nil
 	end
@@ -692,7 +695,7 @@ SlashCmdList.MINDLESSGRIND = function(msg)
 		if not db.hidden then Symbol.Touch() end
 	elseif button and msg == "macro" then
 		TakeMacro()
-	elseif button and msg == "macros" then
+	elseif button and Macros and msg == "macros" then
 		ShowSettings()
 		settingsWin:SelectTab("macros")
 	elseif button and msg == "stealth" then
@@ -743,7 +746,7 @@ local function RebuildSoon(delay)
 		ns.Learn.Forget()
 		ns.Talents.Read()
 		Build()
-		Macros.Update()
+		if Macros then Macros.Update() end
 		ScanBars()
 		if settingsWin and settingsWin:IsShown() then ShowSettings() end
 	end)
