@@ -9,7 +9,7 @@ local _, ns = ...
 local ipairs, pcall, type = ipairs, pcall, type
 local GetTime, InCombatLockdown = GetTime, InCombatLockdown
 local L = ns.L
-local issecret = issecretvalue or function() return false end
+local issecret = ns.issecret
 
 local Kills = { streak = 0, left = 0, by = { target = 0, party = 0, xp = 0 }, counted = 0 }
 ns.Kills = Kills
@@ -173,6 +173,12 @@ local function goal()
 	end
 end
 
+-- The player's pick for the n-th kill in a row.
+function Kills.Sound(n)
+	local pick = ns.db.killSound
+	ns.UI:PlaySound(pick == "scale" and "file:" .. SOUNDS:format(math.min(n, 13)) or pick)
+end
+
 local function count()
 	local db, all = ns.db, store()
 	Kills.counted = Kills.counted + 1
@@ -184,23 +190,16 @@ local function count()
 	local rank = Kills.Rank(all.total)
 	local risen = rank > Kills.Rank(all.total - 1) and L["New rank: %s"]:format(Kills.RANKS[rank][2])
 	if risen then print(ns.PREFIX .. risen) end
-	if db.killSound == "scale" then
-		ns.UI:PlaySound("file:" .. SOUNDS:format(math.min(Kills.streak, 13)))
-	else
-		ns.UI:PlaySound(db.killSound)
-	end
+	Kills.Sound(Kills.streak)
 	local Symbol = ns.Symbol
-	if db.eyes and QUIPS[Kills.streak] then Symbol.Spin() end
+	local quip = db.eyes and QUIPS[Kills.streak]
+	if quip then Symbol.Spin() end
 	if db.streaks then Symbol.Streak(Kills.streak, db.streakTime) end
-	if risen then
-		Symbol.Note(risen)
-	elseif db.eyes and QUIPS[Kills.streak] then
-		Symbol.Note(QUIPS[Kills.streak])
-	end
-	local quiet = risen or db.eyes and QUIPS[Kills.streak]
+	local said = risen or quip
+	if said then Symbol.Note(said) end
 	C_Timer.After(0.3, function()
 		learnXP()
-		local text = db.goals and not quiet and goal()
+		local text = db.goals and not said and goal()
 		if text then Symbol.Note(text) end
 	end)
 end
@@ -211,7 +210,7 @@ function Kills.Test()
 	Symbol.Streak(10, db.streakTime)
 	Symbol.Spin()
 	Symbol.Note(QUIPS[10])
-	ns.UI:PlaySound(db.killSound == "scale" and "file:" .. SOUNDS:format(10) or db.killSound)
+	Kills.Sound(10)
 	C_Timer.After(6, function() Symbol.Streak(Kills.streak, db.streakTime) end)
 end
 
@@ -233,9 +232,9 @@ function Kills.Tick()
 	local now = GetTime()
 	local passed = now - (tickAt or now)
 	tickAt = now
-	if not InCombatLockdown() then closeSession() end
-	if Kills.streak == 0 then return end
 	local fighting = InCombatLockdown()
+	if not fighting then closeSession() end
+	if Kills.streak == 0 then return end
 	if not fighting then Kills.left = Kills.left - passed end
 	if Kills.left <= 0 then
 		Kills.streak = 0

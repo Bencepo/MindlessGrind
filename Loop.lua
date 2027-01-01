@@ -22,25 +22,13 @@ local TRIES = 3          -- presses in range before a step that does not work is
 local MACRO_MAX = 255
 local MACRO = "Mindless" -- macro names have 16 characters at most
 
--- Off until the player switches them on: they pull more mobs, cost much mana or need longer fights.
-local OFF = { [5171] = true, [19306] = true }
-
 -- Spells that need a fight of some length to pay off, in seconds: debuffs and damage over time. Rake
 -- after the Wowhead guide, the others from their duration (about 60 % of it) or, for Hunter's Mark,
 -- what the global cooldown for it costs.
 local PAYS = { [1130] = 15, [1978] = 9, [772] = 9, [589] = 10, [2944] = 10, [172] = 8, [980] = 14, [18265] = 15, [348] = 8,
 	[8050] = 6, [8921] = 6, [5570] = 7, [1822] = 6 }
 
-local issecret = issecretvalue or function() return false end
-
--- The value of a game function, or nil when it fails or the game hides the value.
-local function read(fn, ...)
-	if not fn then return nil end
-	local ok, a, b = pcall(fn, ...)
-	if not ok or issecret(a) then return nil end
-	if issecret(b) then b = nil end
-	return a, b
-end
+local read, issecret = ns.read, ns.issecret
 
 local function cond(c) return SecureCmdOptionParse("[" .. c .. "]1;0") == "1" end
 
@@ -74,7 +62,7 @@ local function db() return ns.db end
 -- The switch of a spell.
 function Loop.On(id)
 	local v = db().spells[id]
-	if v == nil then return not OFF[id] end
+	if v == nil then return not (ns.Class.off and ns.Class.off[id]) end
 	return v
 end
 local function use(id) return id and known(id) and Loop.On(id) end
@@ -107,15 +95,18 @@ end
 -- few. The macro cannot change in combat, so the last fights decide about the next one. Without enemy
 -- nameplates it stays at one.
 local packNow = 0
+local PLATES = {}
+for i = 1, 40 do PLATES[i] = "nameplate" .. i end
 function Loop.Pack() return times().pack or 1 end
 
 local function countPack()
 	local n = 0
-	for i = 1, 40 do
-		local unit = "nameplate" .. i
-		if read(UnitIsUnit, unit, "target") then plate = unit end
-		if read(UnitCanAttack, "player", unit) and read(UnitAffectingCombat, unit)
-			and (read(UnitThreatSituation, "player", unit) or read(UnitThreatSituation, "pet", unit)) then n = n + 1 end
+	for _, unit in ipairs(PLATES) do
+		if read(UnitExists, unit) ~= false then
+			if read(UnitIsUnit, unit, "target") then plate = unit end
+			if read(UnitCanAttack, "player", unit) and read(UnitAffectingCombat, unit)
+				and (read(UnitThreatSituation, "player", unit) or read(UnitThreatSituation, "pet", unit)) then n = n + 1 end
+		end
 	end
 	if n > packNow then packNow = n end
 end
@@ -213,7 +204,7 @@ local function wants(e, id)
 end
 
 local KINDS = {
-	aoe = function(e) return use(e[2]) and Loop.Pack() >= e[3] - 0.25 and "/cast " .. name(e[2]) end,
+	aoe = function(e) return use(e[2]) and Loop.Pack() >= e.pack - 0.25 and "/cast " .. name(e[2]) end,
 	open = function(e) return wants(e, e[2]) and not (e.far and close()) and "/cast [nocombat] " .. name(e[2]) end,
 	cast = function(e) return wants(e, e[2]) and "/cast " .. name(e[2]) end,
 	form = function(e) return use(e[2]) and "/cast [noform] " .. name(e[2]) end,
@@ -238,21 +229,22 @@ local KINDS = {
 	combo = function(e, less) -- less: builders left out, when the macro gets too long
 		local builder, finisher = e.builder(), e.finisher()
 		if not (builder and known(builder) and finisher and known(finisher)) then return nil end
-		local ids = { }
-		-- Slice and Dice needs a combo point, a bleed makes one
-		if ns.class == "ROGUE" and use(e.first[1]) then ids[1], ids[2] = builder, e.first[1]
-		elseif use(e.first[1]) and pays(e.first[1]) then ids[1] = e.first[1] end
+		local ids, first = {}, e.first[1]
+		if use(first) and pays(first) then
+			if e.lead then ids[1] = builder end
+			ids[#ids + 1] = first
+		end
 		local n = e.points or db().points
-		if builder == 1310706 and not e.points then n = math.ceil(n / 2) end -- Mutilate gives two
+		if builder == e.double and not e.points then n = math.ceil(n / 2) end
 		for _ = 1, math.max(n - (less or 0), 1) do ids[#ids + 1] = builder end
 		ids[#ids + 1] = finisher
 		return sequence(ids)
 	end,
 }
 
--- A line counts now: its talent, its condition, and no better spell in its place.
+-- An entry counts now: its build, its talent, its condition, and no better spell in its place.
 function Loop.Fits(e)
-	if e.talent and not ns.Talents.Has(e.talent) or e.when and not e.when() then return false end
+	if e.build and e.build ~= ns.Talents.Spec() or e.talent and not ns.Talents.Has(e.talent) or e.when and not e.when() then return false end
 	for _, id in ipairs(e.unless or {}) do
 		if use(id) then return false end
 	end
@@ -301,21 +293,33 @@ function Loop.FightText()
 	return text
 end
 
--- A character macro keeps the place in the cast sequence between presses. Character macros only: an
--- account macro would be shared with other classes. nil when all 18 places are taken.
-local function macroIndex()
+-- The place and text of a character macro. Character macros only: an account macro would be shared
+-- with other classes.
+function Loop.MacroAt(macro)
 	local first = (MAX_ACCOUNT_MACROS or 120) + 1
 	local _, count = GetNumMacros()
 	for i = first, first + (count or 0) - 1 do
-		if GetMacroInfo(i) == MACRO then return i end
+		local n, _, body = GetMacroInfo(i)
+		if n == macro then return i, body end
 	end
 end
+
+-- The name of the macro on an action slot, nil without one.
+local actionText = C_ActionBar and C_ActionBar.GetActionText or GetActionText
+function Loop.MacroOn(slot)
+	if read(GetActionInfo, slot) ~= "macro" then return nil end
+	local n = read(actionText, slot)
+	return type(n) == "string" and n or nil
+end
+
+-- Our macro is on that slot.
+function Loop.IsOurs(slot) return Loop.MacroOn(slot) == MACRO end
 
 local fight = { text = "" }
 Loop.fight = fight
 
 function Loop.FindMacro()
-	fight.index = macroIndex()
+	fight.index = Loop.MacroAt(MACRO)
 	if fight.index then fight.told = nil end
 	return fight.index
 end
@@ -351,6 +355,8 @@ function Loop.Adapt()
 	end
 end
 
+Loop.FULL = L["All character macro slots are taken. Delete one (/macro), then Mindless Grind can make its macro for your action bar."]
+
 -- Returns false when it has to wait for the end of combat. Loop.ready: the character's macros have come
 -- from the server; before that a missing macro may just be late, and making it would leave two.
 function Loop.Build()
@@ -362,7 +368,7 @@ function Loop.Build()
 	end
 	if not fight.index and Loop.ready and not fight.told then
 		fight.told = true
-		print(ns.PREFIX .. L["All character macro slots are taken. Delete one (/macro), then Mindless Grind can make its macro for your action bar."])
+		print(ns.PREFIX .. Loop.FULL)
 	end
 	return true
 end
@@ -372,7 +378,6 @@ end
 ---------------------------------------------------------------------------
 
 local st = { pocketTries = 0, openerTries = 0, waitUntil = 0 }
-Loop.st = st
 local tries, triedAt = {}, {} -- by step key: a step that does not work is skipped for a minute
 
 local function left(key, most)
@@ -456,7 +461,7 @@ function Loop.PrepKey(e) return e.key or e[1] end
 local function prep()
 	for _, e in ipairs(ns.Class.prep) do
 		local key = Loop.PrepKey(e)
-		if Loop.On(key) and left(key) and not (e.build and e.build ~= ns.Talents.Spec()) then
+		if Loop.On(key) and left(key) and Loop.Fits(e) then
 			local id
 			if e.pick then id = e.pick() else
 				for _, c in ipairs(e) do
@@ -494,13 +499,21 @@ local function pet()
 	end
 end
 
+local function opens(id)
+	local need = ns.Class.openerNeeds and ns.Class.openerNeeds[id]
+	return known(id) and (not need or need())
+end
+
 -- The opener as a spell ID, nil when none is known.
 function Loop.Opener()
-	local want = db().opener
-	if ns.class == "ROGUE" and type(want) == "number" and known(want) and (want ~= 8676 or Loop.Dagger(16)) then return want end
+	local first
 	for _, id in ipairs(ns.Class.openers or {}) do
-		if known(id) and (id ~= 8676 or Loop.Dagger(16)) then return id end
+		if opens(id) then
+			if id == db().opener then return id end
+			first = first or id
+		end
 	end
+	return first
 end
 
 -- Pulls start hidden: rogues, and cats who want to.
@@ -592,17 +605,14 @@ end
 -- The spells of a build's fight that get a switch, in order. Second: which of them are for packs.
 function Loop.Switches()
 	local list, seen, packs = {}, {}, {}
-	for _, e in ipairs(Loop.Lines()) do
-		if type(e) == "table" and e[1] == "aoe" then packs[e[2]] = true end
-	end
 	local function add(id)
 		if id and not seen[id] then seen[id] = true list[#list + 1] = id end
 	end
 	for _, e in ipairs(Loop.Lines()) do
 		if type(e) == "table" and not (e.talent and not ns.Talents.Has(e.talent)) then
+			if e[1] == "aoe" then packs[e[2]] = true end
 			if e.key then add(e.key)
 			elseif e[1] == "combo" then add(e.first[1])
-			elseif e[1] == "aoe" then add(e[2])
 			elseif e[1] ~= "round" and e[1] ~= "form" and not e.keep then
 				for i = 2, #e do add(e[i]) end
 			end

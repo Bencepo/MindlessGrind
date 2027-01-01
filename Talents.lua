@@ -12,22 +12,27 @@ local Talents = { points = { 0, 0, 0 }, ranks = {}, names = {}, spec = nil }
 ns.Talents = Talents
 
 local issecret = issecretvalue or function() return false end
+ns.issecret = issecret
 
 -- The character, as the key of everything saved per character.
 function ns.Me() return (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?") end
 
-local function get(fn, ...)
+-- The value of a game function, or nil when it fails or the game hides the value.
+local function read(fn, ...)
 	if not fn then return nil end
-	local ok, v = pcall(fn, ...)
-	if ok and not issecret(v) then return v end
+	local ok, a, b = pcall(fn, ...)
+	if not ok or issecret(a) then return nil end
+	if issecret(b) then b = nil end
+	return a, b
 end
+ns.read = read
 
 local function configID()
-	local id = C_ClassTalents and get(C_ClassTalents.GetActiveConfigID)
+	local id = C_ClassTalents and read(C_ClassTalents.GetActiveConfigID)
 	if id then return id end
 	local si = C_SpecializationInfo
 	if si and si.GetCombatConfigIDForSpecGroup then
-		return get(si.GetCombatConfigIDForSpecGroup, get(si.GetActiveSpecGroup) or 1)
+		return read(si.GetCombatConfigIDForSpecGroup, read(si.GetActiveSpecGroup) or 1)
 	end
 end
 
@@ -43,7 +48,7 @@ end
 -- Reads everything again. True when the build (tree or a talent) changed.
 function Talents.Read()
 	local id = C_Traits and configID()
-	local config = id and get(C_Traits.GetConfigInfo, id)
+	local config = id and read(C_Traits.GetConfigInfo, id)
 	if type(config) ~= "table" or type(config.treeIDs) ~= "table" then return false end
 	local anchor = {}
 	for tree, list in ipairs(ns.Class.anchors) do
@@ -51,14 +56,14 @@ function Talents.Read()
 	end
 	local ranks, nodes, treeOfGroup, nameOfGroup = {}, {}, {}, {}
 	for _, treeID in ipairs(config.treeIDs) do
-		for _, g in ipairs(get(C_Traits.GetGroupDisplayInfoByTreeID, treeID) or {}) do nameOfGroup[g.groupID] = g.displayName or "" end
-		for _, nodeID in ipairs(get(C_Traits.GetTreeNodes, treeID) or {}) do
-			local node = get(C_Traits.GetNodeInfo, id, nodeID)
+		for _, g in ipairs(read(C_Traits.GetGroupDisplayInfoByTreeID, treeID) or {}) do nameOfGroup[g.groupID] = g.displayName or "" end
+		for _, nodeID in ipairs(read(C_Traits.GetTreeNodes, treeID) or {}) do
+			local node = read(C_Traits.GetNodeInfo, id, nodeID)
 			if type(node) == "table" and node.entryIDs then
 				local rank, tree = rankOf(node), nil
 				for _, entryID in ipairs(node.entryIDs) do
-					local entry = get(C_Traits.GetEntryInfo, id, entryID)
-					local def = entry and entry.definitionID and get(C_Traits.GetDefinitionInfo, entry.definitionID)
+					local entry = read(C_Traits.GetEntryInfo, id, entryID)
+					local def = entry and entry.definitionID and read(C_Traits.GetDefinitionInfo, entry.definitionID)
 					if def and def.spellID then
 						ranks[def.spellID] = rank
 						tree = tree or anchor[def.spellID]

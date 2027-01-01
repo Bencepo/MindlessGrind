@@ -9,14 +9,14 @@
 --   loop = { n, time } }
 
 local _, ns = ...
-local ipairs, pairs, pcall, type = ipairs, pairs, pcall, type
+local ipairs, pairs, type = ipairs, pairs, type
 
 local Learn = { MIN = 10 } -- fights by hand before the list can be used
 ns.Learn = Learn
 
 local KEEP = 60 -- fights that count; then the old ones fade, so it follows new spells and gear
 local AUTO = { [75] = true, [5019] = true }
-local issecret = issecretvalue or function() return false end
+local read, issecret = ns.read, ns.issecret
 
 local casts, byLoop = {}, false
 
@@ -67,10 +67,9 @@ function Learn.Any() return #casts > 0 end
 
 function Learn.Cast(spellID)
 	if issecret(spellID) or not spellID or AUTO[spellID] then return end
-	local ok, harmful = pcall(C_Spell.IsSpellHarmful, spellID)
 	local id = baseID(spellID)
 	-- buffs, heals and the like are not learned; the game does not call attacks around you harmful, the class list knows them
-	if id and (listed[id] or ok and not issecret(harmful) and harmful) then casts[#casts + 1] = id end
+	if id and (listed[id] or read(C_Spell.IsSpellHarmful, spellID)) then casts[#casts + 1] = id end
 end
 
 local ELITE = { elite = true, rareelite = true, worldboss = true }
@@ -143,15 +142,16 @@ function Learn.Lines(base)
 			local f = own.s[e.finisher() or 0]
 			taken[e.finisher() or 0], taken[e.first[1]] = true, true
 			combo = { "combo", first = e.first, finisher = e.finisher, builder = function() return builder end,
+				lead = e.lead, double = e.double,
 				points = f and most > 0 and math.max(1, math.min(5, math.floor(most / f[1] + 0.5))) or nil }
 		end
 	end
 	for id, s in pairs(own.s) do
 		-- used in four of ten fights or more
 		if not taken[id] and s[2] >= own.n * 0.4 and ns.Loop.Known(id) then
-			local ok, cd = pcall(GetSpellBaseCooldown, id)
+			local cd = read(GetSpellBaseCooldown, id)
 			list[#list + 1] = { id = id, pos = s[3] / s[2], per = s[1] / s[2],
-				cd = ok and not issecret(cd) and type(cd) == "number" and cd > 1500 }
+				cd = type(cd) == "number" and cd > 1500 }
 		end
 	end
 	table.sort(list, function(a, b) return a.pos < b.pos or a.pos == b.pos and a.id < b.id end)

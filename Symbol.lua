@@ -62,10 +62,10 @@ local function setNote(text, bag)
 	end
 end
 
-function Symbol.Note(text, seconds)
-	noteTill, noted = now() + (seconds or NOTE), text
+function Symbol.Note(text)
+	noteTill, noted = now() + NOTE, text
 	setNote(text, false)
-	Symbol.Touch(seconds or NOTE)
+	Symbol.Touch(NOTE)
 end
 
 -- What is missing (the macro); nil: all set. Stays until it is solved.
@@ -79,8 +79,6 @@ end
 
 -- hidden: switched off by the player, or not needed with the macro on the bar
 function Symbol.Off(hidden) off = hidden end
-
-function Symbol.Edit(on) editing = on end
 
 function Symbol.Paint(texture, idle, key)
 	f.icon:SetTexture(texture or ICONS .. "logo")
@@ -239,8 +237,8 @@ function Symbol.Create(T, actions)
 	Symbol.Layout()
 
 	UI:EditMode(f, { addon = ADDON, label = "Mindless Grind", theme = T,
-		onEnter = function() Symbol.Edit(true) f:Show() end,
-		onExit = function() Symbol.Edit(false) end,
+		onEnter = function() editing = true f:Show() end,
+		onExit = function() editing = false end,
 		onMoved = function() save() f.note.said = nil end,
 		sliders = { Symbol.SizeSlider, Symbol.AlphaSlider } })
 end
