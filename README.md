@@ -1,6 +1,8 @@
 # Mindless Grind
 
-**One button for the whole grind, for every class.** Press the same key again and again: Mindless Grind picks the next step, from buffs, pet or Stealth to the target and the fight. It reads your talents and plays your build in WoW Forever.
+**One button that learns how you play and counts your kill streaks. For every class.** Press the same key again and again: Mindless Grind picks the next step, from buffs, pet or Stealth to the target and the fight. It reads your talents and plays your build in WoW Forever.
+
+> **This is a beta.** Tell me how it plays for you: your class, your build and what `/mindless debug` prints. A comment on [CurseForge](https://www.curseforge.com/wow/addons/mindless-grind#comments) or an [issue](https://github.com/Bencepo/MindlessGrind/issues/new/choose) is enough.
 
 ## What it does
 
@@ -13,13 +15,14 @@
 - **No key binding changes.** Drop the macro on your action bar and press the key you already have there. A key of its own works too.
 - **Your loop.** A switch for every spell and buff of your build. Spells you have not learned yet are skipped.
 - **Small and out of the way.** A round symbol shows the next spell and your key while you press, and fades when you stop.
-- **Kill streaks.** It counts your kills in a row, with a ring that runs down and tones that climb.
+- **Kill streaks.** It counts your kills in a row, with a ring that runs down and tones that climb. Silly ranks for your total and a receipt after every session.
+- **One vendor hint** for full bags, worn gear and little ammunition.
 - **Farm spots.** With [Bonanza](https://www.curseforge.com/wow/addons/bonanza) the settings open a list of spots for your level.
 
 ## How to use
 
 - `/mindless macro` puts the macro on your cursor. Drop it on your action bar and press that key.
-- `/mindless` opens the settings. Move the symbol in the game's Edit Mode or drag it.
+- `/mindless` opens the settings. `/mindless test` shows a streak, `/mindless receipt` the receipt. Move the symbol in the game's Edit Mode or drag it.
 
 ## Good to know
 

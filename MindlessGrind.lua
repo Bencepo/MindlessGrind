@@ -26,7 +26,7 @@ local DEFAULTS = {
 	streaks = true, streakTime = 30, eyes = true, goals = true,
 	killSound = "scale", -- rising tones, or a sound pick
 	kills = { total = 0, best = 0 },
-	rest = false, restAt = 50, -- eat and drink with the button, below this percentage
+	receipt = true, vendor = true,
 	readySound = "none", -- played when a fight ends
 	spec = "auto",       -- or 1, 2, 3: the talent tree to play as
 	spells = {},         -- [spellID] = false/true: the switches of spells and buffs
@@ -150,10 +150,39 @@ end
 -- What keeps the player from pressing anything; nil when all is set.
 local function Missing()
 	if not scanned or InCombatLockdown() or GetBindingKey(BINDING) then return nil end
-	if not Loop.fight.index then return L["No free macro slot, delete one in /macro"] end
+	if not Loop.fight.index then return Loop.fight.told and L["No free macro slot, delete one in /macro"] or nil end -- else it is made in a moment
 	if inReach then return nil end
 	if GetCursorInfo() == "macro" then return L["Drop it on your action bar"] end
 	return onBar and L["Not on this bar page, click for the macro"] or L["Click to get your macro"]
+end
+
+---------------------------------------------------------------------------
+-- Time for a vendor: one hint for bags, gear and ammunition
+---------------------------------------------------------------------------
+
+local errandDirty, errands = true, {}
+
+local function Errands()
+	if not db.vendor then errands = {} errandDirty = true return errands end
+	if not errandDirty or InCombatLockdown() then return errands end
+	errandDirty, errands = false, {}
+	local free, slots = 0, 0
+	for bag = 0, 4 do
+		local n, kind = C_Container.GetContainerNumFreeSlots(bag)
+		if n and (kind or 0) == 0 then free, slots = free + n, slots + (C_Container.GetContainerNumSlots(bag) or 0) end -- not quivers and the like
+	end
+	if slots > 0 and free <= 2 then errands[#errands + 1] = L["Bags: %d slots free"]:format(free) end
+	local worst = 1
+	for slot = 1, 18 do
+		local now, most = GetInventoryItemDurability(slot)
+		if now and most and most > 0 then worst = math.min(worst, now / most) end
+	end
+	if worst <= 0.2 then errands[#errands + 1] = L["Gear: %d %% durability"]:format(math.floor(worst * 100)) end
+	if ns.class == "HUNTER" and GetInventoryItemID("player", 0) then
+		local ammo = GetInventoryItemCount("player", 0)
+		if ammo and ammo < 200 then errands[#errands + 1] = L["Ammo: %d left"]:format(ammo) end
+	end
+	return errands
 end
 
 ---------------------------------------------------------------------------
@@ -193,6 +222,7 @@ local function Tick(_, elapsed)
 	shown.why = why
 	Kills.Tick()
 	Symbol.Hint(Missing())
+	Symbol.Errand(Errands()[1] and L["Go see a vendor"] or nil)
 	Symbol.Off(db.hidden or db.hideOnBar and inReach)
 	Symbol.Tick()
 	if Symbol.frame:IsShown() then
@@ -215,12 +245,13 @@ local function Tip(owner, title, ...)
 end
 
 local HINT = {
-	stealth = L["Go into Stealth"], target = L["Find a target"], pocket = L["Pick the pocket"], rest = L["Eat or drink"],
+	stealth = L["Go into Stealth"], target = L["Find a target"], pocket = L["Pick the pocket"],
 	opener = L["Open the fight"], fight = L["Fight"], prep = L["Get ready"],
 }
 
 local function Create()
 	T = Theme()
+	ns.T = T
 	-- Never seen: the key of its own clicks it. It cannot change in combat, so the symbol is a frame apart.
 	button = CreateFrame("Button", "MindlessGrindButton", UIParent, "SecureActionButtonTemplate")
 	button:SetSize(1, 1)
@@ -240,7 +271,7 @@ local function Create()
 			Tip(owner, "Mindless Grind", L["Build: %s"]:format(ns.Talents.Name(ns.Talents.Spec())),
 				L["Next: %s"]:format(shown.why or HINT[shown.step] or ""),
 				Missing() and L["Click: the macro for your action bar"] or L["Press again and again: each press does the next step."],
-				L["Right-click: settings and key"])
+				L["Right-click: settings and key"], unpack(errands))
 		end,
 	})
 end
@@ -334,6 +365,7 @@ local function BuildSettings()
 	local X1, X2 = 16, 220
 	w:Tab("loop", L["Loop"], "infinity")
 	w:Tab("fun", L["Streaks"], "skull")
+	w:Tab("ranks", L["Ranks"], "star")
 	w:Tab("look", L["Look"], "palette")
 	local pages = w:Tab("loop"):SubTabs({ { "setup", L["Setup"], "key" }, { "fight", L["Fight"], "sword" } })
 
@@ -409,12 +441,6 @@ local function BuildSettings()
 		end
 	end
 
-	sec = pages.setup:Section("rest", L["Between fights"], 50, "droplet")
-	sec:Check(X1, -12, L["Eat and drink"], L["The button uses the best food and drink you carry when you are low after a fight, then waits until you are ready. Any press of another key goes on at once."],
-		Bool("rest", function() end))
-	sec:Slider(X2, -8, L["Below"], 20, 90, 5, function() return db.restAt end, function(v) db.restAt = v end, nil, 120,
-		function(v) return v .. " %" end)
-
 	-- the fight: a switch per spell of the build
 	local packs
 	ids, packs = Loop.Switches()
@@ -471,17 +497,63 @@ local function BuildSettings()
 		function() return db.streaks end, function(v) db.streaks = v and true or false if not v then Symbol.Streak(0) end end)
 	sec:Slider(X2, -8, L["Streak ends after"], 10, 120, 5, function() return db.streakTime end, function(v) db.streakTime = v end, nil, 120,
 		function(v) return v .. " s" end)
-	sec:Dropdown(X1, -58, L["With every kill"], 200, function() return UI:SoundChoices({ { "scale", L["Rising tones"] } }) end,
+	sec:Dropdown(110, -58, L["With every kill"], 200, function() return UI:SoundChoices({ { "scale", L["Rising tones"] } }) end,
 		function() return db.killSound end, function(v)
 			db.killSound = v
 			UI:PlaySound(v == "scale" and "file:Interface\\AddOns\\MindlessGrind\\Sounds\\k01.ogg" or v)
 		end, L["Rising tones: a half step higher with every kill of a streak, one octave at most. Or a game sound, or your own ones from SharedMedia."])
-	sec = w:Section("extras", L["Little things"], 58, "sparkle")
+	sec = w:Section("extras", L["Little things"], 82, "sparkle")
 	sec:Check(X1, -8, L["Spinning eyes"], L["At 10, 25, 50 and 100 kills in a row the skull looks up."], Bool("eyes", none))
 	sec:Check(X2, -8, L["Next small goal"], L["Now and then a short word beside the symbol: kills to your next level, or to your best streak."], Bool("goals", none))
-	local best = sec:Text(X1, -36, "", 380)
+	sec:Check(X1, -32, L["Vendor hint"], L["One short hint for full bags, worn gear or little ammunition, out of combat."], Bool("vendor", none))
+	sec:Check(X2, -32, L["Receipt"], L["A line in the chat after every session, five minutes after the last kill. A click on it opens the receipt."], Bool("receipt", none))
+	local best = sec:Text(X1, -60, "", 380)
 	best:SetJustifyH("CENTER")
 	w:OnRefresh(function() best:SetText(L["Your best streak: x%d. Kills in total: %d."]:format(db.kills.best, db.kills.total)) end)
+
+	w:Tab("ranks")
+	local look, art = w.T, UI:Art(ADDON)
+	sec = w:Section("rank", L["Your rank"], 74, "star")
+	local title = sec:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	title:SetPoint("TOP", 0, -6)
+	title:SetTextColor(look.accent[1], look.accent[2], look.accent[3])
+	local bar = CreateFrame("StatusBar", nil, sec)
+	bar:SetPoint("TOP", 0, -32)
+	bar:SetSize(300, 6)
+	bar:SetStatusBarTexture(UI.BAR)
+	bar:SetStatusBarColor(look.accent[1], look.accent[2], look.accent[3])
+	local back = bar:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(look.line[1], look.line[2], look.line[3], 0.6)
+	local nextRank = sec:Text(X1, -46, "", 380)
+	nextRank:SetJustifyH("CENTER")
+	sec = w:Section("list", L["All ranks"], #Kills.RANKS * 20 + 8, "list")
+	local lines = {}
+	for i, r in ipairs(Kills.RANKS) do
+		local row = { UI:ArtTex(sec, art, "skull", "ARTWORK", 14, look.accent), sec:CreateFontString(nil, "OVERLAY", "GameFontHighlight"),
+			sec:CreateFontString(nil, "OVERLAY", "GameFontHighlight") }
+		row[1]:ClearAllPoints()
+		row[1]:SetPoint("TOPLEFT", 60, 14 - i * 20)
+		row[2]:SetPoint("LEFT", row[1], "RIGHT", 8, 0)
+		row[2]:SetText(r[2])
+		row[3]:SetPoint("TOPRIGHT", -60, 13 - i * 20)
+		row[3]:SetText(BreakUpLargeNumbers(r[1]))
+		lines[i] = row
+	end
+	w:OnRefresh(function()
+		local total = db.kills.total
+		local rank = Kills.Rank(total)
+		local this, after = Kills.RANKS[rank], Kills.RANKS[rank + 1]
+		title:SetText(this[2])
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(after and (total - this[1]) / (after[1] - this[1]) or 1)
+		nextRank:SetText(after and L["%d kills in total, %d to %s"]:format(total, after[1] - total, after[2]) or L["%d kills in total. There is nothing left to learn."]:format(total))
+		for i, row in ipairs(lines) do
+			local color = i == rank and look.accent or i < rank and look.text or look.muted
+			row[1]:SetShown(i <= rank)
+			for k = 2, 3 do row[k]:SetTextColor(color[1], color[2], color[3]) end
+		end
+	end)
 
 	w:Tab("look")
 	sec = w:Section("symbol", L["Symbol"], 112, "circle")
@@ -542,12 +614,16 @@ SlashCmdList.MINDLESSGRIND = function(msg)
 		if not db.hidden then Symbol.Touch() end
 	elseif button and msg == "macro" then
 		TakeMacro()
+	elseif button and msg == "test" then
+		Kills.Test()
+	elseif button and msg == "receipt" then
+		Kills.Receipt()
 	elseif button and msg == "debug" then
 		print(PREFIX .. "\n" .. Loop.fight.text)
 		print(PREFIX .. "last kill: " .. (ns.Learn.last or "none") .. "; by hand " .. ns.Learn.Stats())
 		print(PREFIX .. ("kills %d (target %d, event %d, xp %d); streak x%d"):format(Kills.counted, Kills.by.target, Kills.by.party, Kills.by.xp, Kills.streak))
-		print(PREFIX .. ("macro %s; on a bar %s, in reach %s, key %s; %s; health %s"):format(tostring(Loop.fight.index), tostring(onBar), tostring(inReach),
-			KeyText() or "none", ns.Talents.Name(ns.Talents.Spec()), Loop.CanRest() and "readable" or "hidden"))
+		print(PREFIX .. ("macro %s; on a bar %s, in reach %s, key %s; %s"):format(tostring(Loop.fight.index), tostring(onBar), tostring(inReach),
+			KeyText() or "none", ns.Talents.Name(ns.Talents.Spec())))
 	else
 		ToggleSettings()
 	end
@@ -638,7 +714,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		end)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
 			"SPELLS_CHANGED", "UPDATE_MACROS", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_STEALTH", "UI_ERROR_MESSAGE",
-			"UPDATE_BONUS_ACTIONBAR", "ACTIONBAR_PAGE_CHANGED", "UPDATE_SHAPESHIFT_FORM", "BAG_UPDATE_DELAYED" }) do
+			"UPDATE_BONUS_ACTIONBAR", "ACTIONBAR_PAGE_CHANGED", "UPDATE_SHAPESHIFT_FORM", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY", "UNIT_INVENTORY_CHANGED" }) do
 			self:RegisterEvent(e)
 		end
 		-- a talent, a level or a weapon can change the build; not every client knows every event
@@ -684,7 +760,9 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 	elseif event == "UPDATE_BONUS_ACTIONBAR" or event == "ACTIONBAR_PAGE_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM" then
 		ScanSoon(0.1)
 	elseif event == "BAG_UPDATE_DELAYED" then
-		Loop.BagsChanged()
+		errandDirty = true
+	elseif event == "UPDATE_INVENTORY_DURABILITY" or event == "UNIT_INVENTORY_CHANGED" then
+		errandDirty = true
 	elseif event == "UPDATE_MACROS" then
 		Loop.FindMacro() -- also fires for our own edits: nothing more to do
 		ScanSoon()

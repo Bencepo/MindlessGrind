@@ -12,13 +12,13 @@ N={75:'Auto Shot',5019:'Shoot',6673:'Battle Shout',100:'Charge',402927:'Victory 
 697:'Summon Voidwalker',688:'Summon Imp',712:'Summon Succubus',706:'Demon Armor',687:'Demon Skin',172:'Corruption',980:'Bane of Agony',18265:'Siphon Life',689:'Drain Life',686:'Shadow Bolt',348:'Immolate',17962:'Conflagrate',
 1126:'Mark of the Wild',467:'Thorns',768:'Cat Form',5487:'Bear Form',9634:'Dire Bear Form',24858:'Moonkin Form',5215:'Prowl',9005:'Pounce',5176:'Wrath',8921:'Moonfire',5570:'Insect Swarm',2912:'Starfire',1822:'Rake',1082:'Claw',22568:'Ferocious Bite',1079:'Rip',1322605:'Shifting Power',407995:'Primal Bite',1328616:'Lacerate',779:'Swipe',6807:'Maul'}
 src=re.sub(r"names=\{1784.*?\n","names=NAMES\n",src)
-src=src.replace("format=string.format;","format=string.format; UnitLevel=function() return LVL or 60 end GetMaxPlayerLevel=function() return 70 end UnitXP=function() return XP or 0 end UnitXPMax=function() return 1000 end UnitGUID=function(u) return u end IsInGroup=function() return GROUP end GetCursorInfo=function() end PLAYED={} PlaySoundFile=function(x) PLAYED[#PLAYED+1]=x return true end UnitHealth=function() return HP or 100 end UnitHealthMax=function() return 100 end UnitPower=UnitHealth UnitPowerMax=UnitHealthMax C_Container={GetContainerNumSlots=function(b) return b==0 and ITEMS and 2 or 0 end,GetContainerItemID=function(_,i) return ITEMS[i] end} GetSpellBaseCooldown=function(id) return CDS and CDS[id] or 0 end CheckInteractDistance=function() return CLOSE end UnitIsUnit=function(a,b) return b=='target' and a=='nameplate1' end UnitIsDead=function(u) return DEADPLATE==u end UnitCanAttack=function(_,u) return (tonumber(u:match('%d+')) or 99)<=(PACK or 1) end UnitAffectingCombat=function() return true end UnitThreatSituation=function() return 3 end ISH=function(id) return not (HEAL and HEAL[id]) end UnitClassification=function() return KINDC or 'normal' end GetWeaponEnchantInfo=function() return IMB or false end C_SpellBook={IsSpellKnown=function(id) return KN[id] or false end}")
+src=src.replace("format=string.format;","format=string.format; UnitLevel=function() return LVL or 60 end GetMaxPlayerLevel=function() return 70 end UnitXP=function() return XP or 0 end UnitXPMax=function() return 1000 end UnitGUID=function(u) return u end IsInGroup=function() return GROUP end GetCursorInfo=function() end BreakUpLargeNumbers=tostring time=function() return NOW end SetItemRef=function() end FREE=20 DUR=50 GetInventoryItemDurability=function(s) if s==5 then return DUR,50 end end GetInventoryItemCount=function() return 500 end PLAYED={} PlaySoundFile=function(x) PLAYED[#PLAYED+1]=x return true end UnitHealth=function() return HP or 100 end UnitHealthMax=function() return 100 end UnitPower=UnitHealth UnitPowerMax=UnitHealthMax C_Container={GetContainerNumFreeSlots=function(b) return b==0 and FREE or 0,0 end,GetContainerNumSlots=function(b) return b==0 and ITEMS and 2 or 0 end,GetContainerItemID=function(_,i) return ITEMS[i] end} GetSpellBaseCooldown=function(id) return CDS and CDS[id] or 0 end CheckInteractDistance=function() return CLOSE end UnitIsUnit=function(a,b) return b=='target' and a=='nameplate1' end UnitIsDead=function(u) return DEADPLATE==u end UnitCanAttack=function(_,u) return (tonumber(u:match('%d+')) or 99)<=(PACK or 1) end UnitAffectingCombat=function() return true end UnitThreatSituation=function() return 3 end ISH=function(id) return not (HEAL and HEAL[id]) end UnitClassification=function() return KINDC or 'normal' end GetWeaponEnchantInfo=function() return IMB or false end C_SpellBook={IsSpellKnown=function(id) return KN[id] or false end}")
 src=src.replace("return 1,\"\",\"\",\"\",1,2,DAGGER and 15 or 7 end","return id,\"\",\"\",\"\",1,2,id end").replace("GetItemInfoInstant=function()","GetItemInfoInstant=function(id)").replace("GetInventoryItemID=function() return 1 end","GetInventoryItemID=function(_,s) if s==18 then return WAND and 19 end return DAGGER and 15 or 7 end")
 src=src.replace('C_Spell={GetSpellName','C_Spell={IsSpellHarmful=function(id) return ISH(id) end,GetSpellName')
 N.update({12292:'Sweeping Strikes',845:'Cleave',13877:'Blade Flurry',421:'Chain Lightning',1449:'Arcane Explosion',120:'Cone of Cold'})
 N.update({433:'Food',430:'Drink'})
 NAMES=N
-src=src.replace('C_ActionBar=nil','C_ActionBar={GetActionText=function() return "Mindless" end,GetActionBarPage=function() return 1 end,GetBonusBarOffset=function() return BONUS or 0 end}').replace('IsSpellHarmful=','_=0,IsSpellHarmful=').replace('C_Item={','C_Item={GetItemSpell=function(i) return i==11 and "Food" or i==12 and "Drink" or nil end,GetItemInfo=function() return 1,1,1,1,1 end,')
+src=src.replace('time=os.time ','').replace('C_ActionBar=nil','C_ActionBar={GetActionText=function() return "Mindless" end,GetActionBarPage=function() return 1 end,GetBonusBarOffset=function() return BONUS or 0 end}').replace('IsSpellHarmful=','_=0,IsSpellHarmful=').replace('C_Item={','C_Item={GetItemSpell=function(i) return i==11 and "Food" or i==12 and "Drink" or nil end,GetItemInfo=function() return 1,1,1,1,1 end,')
 exec(src)
 TR='''
 local sp=...
@@ -130,6 +130,10 @@ L.execute('COMBAT=true tick()'); g.NOW+=100; L.execute('tick()'); assert K.strea
 L.execute('COMBAT=false tick()'); g.NOW+=31; L.execute('tick()'); assert K.streak==0 and g.MindlessGrindDB.kills.total==16
 for _ in range(14): die()
 L.execute('TIMERS={}'); die(); L.execute('timers()'); print('streaks: OK', g.MindlessGrindDB.kills.best)
+LOG=[]; g.print=lambda *a: LOG.append(a[0])
+L.execute('SlashCmdList.MINDLESSGRIND("receipt") SlashCmdList.MINDLESSGRIND("test") SlashCmdList.MINDLESSGRIND("")'); g.MindlessGrindDB.kills.total=99; die(); assert 'Thumb Warmer' in LOG[-1]
+n0=len(LOG); g.NOW+=299-4; L.execute('tick()'); assert len(LOG)==n0; g.NOW+=10; L.execute('tick() tick()'); assert len(LOG)==n0+1 and 'receipt' in LOG[-1],LOG[n0:]
+L.execute('SlashCmdList.MINDLESSGRIND("receipt")'); print('receipt: OK',LOG[-1])
 # the macro: nowhere, on the bar, on the wrong page, deleted, hidden symbol
 L,g,ns,x=go('ROGUE',CL['ROGUE'],2); F=ns.Symbol.frame; notes=lambda: F.note.said if F.note.shown else None
 g.STATE=L.table_from({}); L.execute('timers() timers() tick()'); assert F.shown and 'Click to get' in notes(),notes()
@@ -140,15 +144,10 @@ g.NOW+=4; L.execute('tick()'); assert F.shown; g.NOW+=3; L.execute('tick()'); as
 L.execute('MACROS={} ev("UPDATE_MACROS") timers() tick()'); assert len(list(g.MACROS))==1
 L.execute('MindlessGrindDB.hideOnBar=true ev("UPDATE_MACROS") timers() press() tick()'); assert not F.shown
 L.execute('ONSLOT=nil ev("ACTIONBAR_SLOT_CHANGED",3) timers() tick()'); assert F.shown
+L.execute('ONSLOT=3 MindlessGrindDB.hideOnBar=false FREE=1 DUR=5 C_Container.GetContainerNumSlots=function() return 16 end ev("ACTIONBAR_SLOT_CHANGED",3) ev("BAG_UPDATE_DELAYED") timers() press() tick()'); assert 'vendor' in notes()
+L.execute('COMBAT=true tick()'); assert notes() is None; L.execute('COMBAT=false ONSLOT=nil ev("ACTIONBAR_SLOT_CHANGED",3) timers() tick()')
 L.execute('CreateMacro=function() end MACROS={} ev("UPDATE_MACROS") timers() EV.scripts.OnUpdate(EV,1)'); assert 'No free macro' in notes()
 print('symbol: OK')
-# eating and drinking
-L,g,ns,x=go('MAGE',CL['MAGE'],3); g.STATE=L.table_from({}); g.ITEMS=L.table_from([11,12]); g.HP=30
-assert ns.Loop.Decide()[0]!='rest'; L.execute('MindlessGrindDB.rest=true')
-assert ns.Loop.Decide()[2]=='#showtooltip item:11\n/use item:11',ns.Loop.Decide()
-g.AURAS=L.table_from([L.table_from({'name':'Food'})]); g.NOW+=5; assert '/use item:12' in ns.Loop.Decide()[2]
-g.AURAS=L.table_from([L.table_from({'name':'Food'}),L.table_from({'name':'Drink'})]); g.NOW+=5; assert ns.Loop.Decide()[0]=='idle'
-g.HP=99; g.NOW+=5; assert ns.Loop.Decide()[0]!='idle'; print('rest: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')
 a=ns.Classes.DRUID.anchors; g.NODES=L.table_from([L.table_from(n) for n in [(1,a[1][1],5),(2,a[2][1],1),(3,a[3][1],0)]])

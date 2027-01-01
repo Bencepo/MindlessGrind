@@ -23,6 +23,7 @@
     "MacroFrame",
     "MAX_ACCOUNT_MACROS",
     "SPELL_FAILED_NOT_BEHIND",
+    "UISpecialFrames",
     "SPELL_FAILED_TARGET_NO_POCKETS"
   ]
 }

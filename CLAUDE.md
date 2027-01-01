@@ -23,6 +23,7 @@ Mindless Grind: one-button grinding for all classes in WoW Forever (Lua 5.1). Au
 - `/castsequence ... , null`: the once-per-target spells, the last step never casts.
 - Spells by rank 1 ID, names from the client.
 - Looting is no step of the loop (Ben, Dec 2026). `Loop.Pack()`: average number of enemies at once, decides about `aoe` lines before the next fight.
+- Eating and drinking with the button is not possible: the game hides the player's own health from addons, also out of combat (tested in game, Jan 2027).
 - No heals, shields or Mend Pet in the loop: they stay the player's own (Ben, Dec 2026).
 - English only. Settings in the BencepoUI window. Sketch first for design changes.
 - `tools/taint_guard.py` and LuaLS must report zero findings. After a CHANGELOG edit run `python3 tools/whatsnew.py`.

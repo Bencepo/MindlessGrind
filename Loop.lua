@@ -505,56 +505,6 @@ local function wantsPocket()
 	return kind == nil or kindID == nil or kindID == HUMANOID -- hidden by the game: just try
 end
 
--- Eating and drinking: off until the player switches it on. Only where the game tells the health.
-local FOOD, DRINK = 433, 430 -- the spells behind every food and drink
-local bags -- { [FOOD] = itemID, [DRINK] = itemID }: the best ones carried
-
-function Loop.BagsChanged() bags = nil end
-
-local function percent(now, most, ...)
-	local a, b = read(now, "player", ...), read(most, "player", ...)
-	return a and b and b > 0 and a / b * 100 or nil
-end
-local function healthLeft() return percent(UnitHealth, UnitHealthMax) end
-function Loop.CanRest() return healthLeft() ~= nil end
-
-local function carried()
-	if bags then return bags end
-	bags = {}
-	local level, best = UnitLevel("player"), {}
-	for bag = 0, 4 do
-		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-			local item = read(C_Container.GetContainerItemID, bag, slot)
-			local spell = item and read(C_Item.GetItemSpell, item)
-			for _, kind in ipairs({ FOOD, DRINK }) do
-				if spell and spell == name(kind) then
-					local need = select(5, C_Item.GetItemInfo(item or 0)) or 0
-					if need <= level and need >= (best[kind] or 0) then bags[kind], best[kind] = item, need end
-				end
-			end
-		end
-	end
-	return bags
-end
-
--- Food below the limit, drink below it for those with mana; while it works the button waits.
-local function rest()
-	if not db().rest then return end
-	local health, mana = healthLeft(), percent(UnitPower, UnitPowerMax, 0)
-	if not health then return end
-	local b, limit = readBuffs() or {}, db().restAt
-	local eating, drinking = b[name(FOOD) or ""], b[name(DRINK) or ""]
-	local function take(kind, value, active)
-		local item = value and value < limit and not active and carried()[kind]
-		if not (item and left("rest" .. kind)) then return end
-		return "rest", kind, ("#showtooltip item:%d\n/use item:%d"):format(item, item), nil, "rest" .. kind
-	end
-	local step, id, text, why, key = take(FOOD, health, eating)
-	if not step then step, id, text, why, key = take(DRINK, mana, drinking) end
-	if step then return step, id, text, why, key end
-	if eating and health < 95 or drinking and mana and mana < 95 then return "idle", nil, "", L["Eating and drinking"] end
-end
-
 local function idle(why) return "idle", nil, "", why end
 
 local function decide()
@@ -566,9 +516,7 @@ local function decide()
 	local c, now = ns.Class, GetTime()
 	local hidden = cond("stealth")
 	if not hidden then
-		local step, id, text, why, key = rest()
-		if step then return step, id, text, why, key end
-		step, id, text, _, key = pet()
+		local step, id, text, _, key = pet()
 		if not step then step, id, text, _, key = prep() end
 		if step then return step, id, text, nil, key end
 	end
@@ -596,7 +544,7 @@ end
 -- nothing to do now), reason, key for counting tries. Reads only, so the symbol can ask at any time.
 function Loop.Decide()
 	local step, id, text, why, key = decide()
-	if text and text:sub(1, 1) ~= "#" then
+	if text then
 		-- the icon on the action bar shows the step
 		local n = name(id or ns.Class.stealth or Loop.main or AUTO_SHOT)
 		text = "#showtooltip " .. (n or "") .. (text ~= "" and "\n" .. text or "")

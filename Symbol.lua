@@ -15,8 +15,9 @@ local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local SIZE = 44
 
 local f, UI
-local till, noteTill, turnAt = 0, 0, nil
+local till, noteTill, noted, turnAt = 0, 0, nil, nil
 local hint, editing, moving, off = nil, false, false, false
+local errand -- a reason to visit a vendor
 
 local function now() return GetTime() end
 
@@ -41,14 +42,17 @@ local function save()
 end
 
 -- The text beside the symbol, on the side with more room.
-local function setNote(text)
+local function setNote(text, bag)
 	local n = f.note
 	if n.said == text then return end
 	n.said = text
 	n:SetShown(text ~= nil)
 	if not text then return end
 	n.text:SetText(text)
-	n:SetWidth(math.ceil(n.text:GetStringWidth()) + 18)
+	n.bag:SetShown(bag)
+	n.text:ClearAllPoints()
+	n.text:SetPoint("LEFT", bag and 27 or 9, 0)
+	n:SetWidth(math.ceil(n.text:GetStringWidth()) + (bag and 36 or 18))
 	n:ClearAllPoints()
 	local x = f:GetCenter()
 	if x and x * f:GetEffectiveScale() > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2 then
@@ -59,13 +63,19 @@ local function setNote(text)
 end
 
 function Symbol.Note(text, seconds)
-	noteTill = now() + (seconds or NOTE)
-	setNote(text)
+	noteTill, noted = now() + (seconds or NOTE), text
+	setNote(text, false)
 	Symbol.Touch(seconds or NOTE)
 end
 
 -- What is missing (the macro); nil: all set. Stays until it is solved.
 function Symbol.Hint(text) hint = text end
+
+-- Something for the vendor: shown with the symbol, out of combat. It brings the symbol up once.
+function Symbol.Errand(text)
+	if text and not errand then Symbol.Touch() end
+	errand = text
+end
 
 -- hidden: switched off by the player, or not needed with the macro on the bar
 function Symbol.Off(hidden) off = hidden end
@@ -127,7 +137,9 @@ end
 function Symbol.Tick()
 	local t = now()
 	if f:IsShown() and f:IsMouseOver() then Symbol.Touch(1) end
-	setNote(t < noteTill and f.note.said or hint)
+	local brief = t < noteTill and noted or nil
+	local bag = not (brief or hint) and not InCombatLockdown() and errand or nil
+	setNote(brief or hint or bag, bag ~= nil)
 	f:SetShown(editing or moving or not off and (hint ~= nil or t < till + FADE))
 end
 
@@ -208,9 +220,12 @@ function Symbol.Create(T, actions)
 
 	local n = CreateFrame("Frame", nil, f)
 	n:SetHeight(24)
+	n:SetFrameStrata("HIGH") -- never below the bars it may reach over
 	UI:Skin(n, T, { alpha = 0.92 })
 	n.text = n:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	n.text:SetPoint("CENTER")
+	n.bag = UI:ArtTex(n, art, "basket", "ARTWORK", 14, T.accent)
+	n.bag:ClearAllPoints()
+	n.bag:SetPoint("LEFT", 8, 0)
 	n:Hide()
 	f.note = n
 
@@ -218,7 +233,6 @@ function Symbol.Create(T, actions)
 		local c = T.accent
 		f.ring:SetVertexColor(c[1], c[2], c[3], 1)
 		f.clock:SetSwipeTexture(art .. "ring", c[1], c[2], c[3], 1)
-		f.streak:SetTextColor(c[1], c[2], c[3])
 		for _, e in ipairs(f.eyes) do e:SetVertexColor(c[1], c[2], c[3]) end
 	end)
 	f:Hide()

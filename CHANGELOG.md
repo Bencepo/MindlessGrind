@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta
 
-First version, for all nine classes.
+First beta, for all nine classes. Please tell me how it plays: your class, your build and what `/mindless debug` prints, as a comment on CurseForge or an issue on GitHub.
 
 - One button for the whole grind: every press does the next step, from buffs and pet to target and fight. One press casts at most one spell, nothing runs without you.
 - Plays your build: reads your talents, picks the priority list of your tree and adds the spells your talents bring. A respec, a new level or a new weapon is picked up by itself. You can also choose the build.
@@ -18,5 +18,6 @@ First version, for all nine classes.
 - Checks whether the macro is on your bars, also after Stealth or a form swapped the bar. If it is missing, a click on the symbol hands it to you.
 - Kill streaks: the symbol counts your kills in a row, a ring shows how long the streak lasts, and every kill sounds a half step higher. Or pick your own sound, or none.
 - Now and then a word about the next small goal: kills to your next level or to your best streak.
-- Eat and drink with the same button between fights, if you switch it on.
+- Ranks for your kills in total, from Button Curious to One With the Key, and a receipt after every session: a line in the chat, a click opens it.
+- One hint when it is time for a vendor: full bags, worn gear or little ammunition.
 - With Bonanza installed, the settings open its farm spots for your level.
