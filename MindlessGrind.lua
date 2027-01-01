@@ -29,7 +29,7 @@ local DEFAULTS = {
 	kills = { total = 0, best = 0 },
 	receipt = true, vendor = true,
 	readySound = "none", -- played when a fight ends
-	spec = "auto",       -- or 1, 2, 3: the talent tree to play as
+	specs = {},          -- ["Name - Realm"] = 1, 2, 3: the talent tree to play as, none: automatic
 	spells = {},         -- [spellID] = false/true: the switches of spells and buffs
 	points = 3,          -- builders before the finisher (rogue, cat)
 	sneak = "off", -- "boxes": Stealth and Pick Pocket where junkboxes can drop, "always": with every pull (rogue)
@@ -68,6 +68,17 @@ end
 
 local function Build()
 	buildPending = not Loop.Build()
+end
+
+-- At login, before a lockdown can begin: after a /reload in combat this is all the key has until the
+-- fight ends. The macro keeps its text, the spells may not be loaded yet.
+local function FirstArm()
+	if InCombatLockdown() then return end
+	if Loop.FindMacro() then
+		button:SetAttribute("macro1", Loop.fight.index)
+	else
+		button:SetAttribute("macrotext1", Loop.fight.text)
+	end
 end
 
 local function PreClick(_, mouse)
@@ -142,7 +153,9 @@ end
 local function TakeMacro()
 	if InCombatLockdown() then print(PREFIX .. L["Not in combat."]) return end
 	Loop.Build()
-	if Loop.fight.index then
+	if not Loop.fight.index and not Loop.ready then
+		print(PREFIX .. L["Your macros are still loading. Try again in a moment."])
+	elseif Loop.fight.index then
 		PickupMacro(Loop.fight.index)
 		print(PREFIX .. L["The macro is on your cursor: drop it on your action bar."])
 	else
@@ -472,7 +485,7 @@ local function BuildSettings()
 		local list = { { "auto", L["Automatic (%s)"]:format(t.Name(t.spec or c.default)) } }
 		for i = 1, 3 do list[i + 1] = { i, t.Name(i) } end
 		return list
-	end, function() return db.spec end, function(v) db.spec = v LoopChanged() ShowSettings() end,
+	end, ns.Talents.Choice, function(v) ns.Talents.Choose(v) LoopChanged() ShowSettings() end,
 		L["Automatic reads your talents and follows every change: the tree with the most points decides, single talents add their spells."])
 	if rows[1] == "form" then
 		sec:Dropdown(X2, -6, L["Feral fights as"], 170, { { "cat", L["Cat"] }, { "bear", L["Bear"] } }, function() return db.form end,
@@ -752,14 +765,14 @@ local function RebuildSoon(delay)
 	end)
 end
 
-local scanQueued, started = false, false
+local scanQueued = false
 local function ScanSoon(delay)
 	if scanQueued then return end
 	scanQueued = true
 	C_Timer.After(delay or 0.5, function()
 		scanQueued = false
 		-- deleted: make it again, as soon as the macro window is closed and the fight is over
-		if started and not Loop.FindMacro() then
+		if Loop.ready and not Loop.FindMacro() then
 			if InCombatLockdown() then
 				buildPending = true
 			elseif MacroFrame and MacroFrame:IsShown() then
@@ -791,14 +804,16 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		ns.UI = UI
 		ns.Class = ns.Classes[ns.class]
 		if not ns.Class then return end
+		ns.Talents.Migrate()
 		ns.Talents.Read()
-		Loop.FightText()
+		Loop.fight.text = Loop.FightText()
 		Create()
+		FirstArm()
 		Kills.Start()
 		pcall(RegisterMinimap)
 		pcall(function()
 			UI:Register(ADDON, { sv = db, theme = Theme, bugUrl = BUG_URL, site = SITE, whatsNew = ns.WhatsNew,
-				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, fights = true, learn = true, kills = true, macros = true } } })
+				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, specs = true, fights = true, learn = true, kills = true, macros = true } } })
 		end)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
 			"SPELLS_CHANGED", "UPDATE_MACROS", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_STEALTH", "UI_ERROR_MESSAGE",
@@ -820,7 +835,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		self:SetScript("OnUpdate", Tick)
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		-- the last moment before the lockdown: from here on the button runs the fight macro
-		Loop.Sync(nil)
+		Loop.Sync(nil, true)
 		Arm(nil)
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if buildPending then Build() ScanSoon() end
@@ -860,7 +875,8 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		RebuildSoon(1)
 	else
 		-- the macros come from the server a moment after the login: too early would make a second one
+		C_Timer.After(3, function() Loop.ready = true end)
 		RebuildSoon(3)
-		C_Timer.After(3.5, function() started = true ScanSoon() end)
+		C_Timer.After(3.5, function() ScanSoon() end)
 	end
 end)

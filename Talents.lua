@@ -13,6 +13,9 @@ ns.Talents = Talents
 
 local issecret = issecretvalue or function() return false end
 
+-- The character, as the key of everything saved per character.
+function ns.Me() return (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?") end
+
 local function get(fn, ...)
 	if not fn then return nil end
 	local ok, v = pcall(fn, ...)
@@ -107,9 +110,26 @@ function Talents.Name(tree)
 	return n and n ~= "" and n or ns.Class.trees[tree]
 end
 
+-- The player's own choice, per character: 1, 2, 3 or "auto".
+function Talents.Choice() return ns.db.specs[ns.Me()] or "auto" end
+function Talents.Choose(v) ns.db.specs[ns.Me()] = type(v) == "number" and v or nil end
+
+-- Up to 0.2.0 one choice counted for every character. It moves over only when no other character has
+-- played with the addon; else nobody knows whose it was.
+function Talents.Migrate()
+	local db, me = ns.db, ns.Me()
+	local old = db.spec
+	db.spec = nil
+	if type(old) ~= "number" then return end
+	for who in pairs(db.fights) do
+		if who ~= me then return end
+	end
+	db.specs[me] = old
+end
+
 -- The build in use: the player's own choice, else the tree with the most points, else the default.
 function Talents.Spec()
-	local want = ns.db.spec
+	local want = Talents.Choice()
 	if type(want) == "number" then return want end
 	return Talents.spec or ns.Class.default
 end

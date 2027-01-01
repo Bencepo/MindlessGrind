@@ -92,7 +92,7 @@ end
 
 local function times()
 	local all = db().fights
-	local me = (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+	local me = ns.Me()
 	all[me] = all[me] or {}
 	return all[me]
 end
@@ -235,7 +235,7 @@ local KINDS = {
 		end
 		return #ids > 0 and sequence(ids)
 	end,
-	combo = function(e)
+	combo = function(e, less) -- less: builders left out, when the macro gets too long
 		local builder, finisher = e.builder(), e.finisher()
 		if not (builder and known(builder) and finisher and known(finisher)) then return nil end
 		local ids = { }
@@ -244,28 +244,34 @@ local KINDS = {
 		elseif use(e.first[1]) and pays(e.first[1]) then ids[1] = e.first[1] end
 		local n = e.points or db().points
 		if builder == 1310706 and not e.points then n = math.ceil(n / 2) end -- Mutilate gives two
-		for _ = 1, n do ids[#ids + 1] = builder end
+		for _ = 1, math.max(n - (less or 0), 1) do ids[#ids + 1] = builder end
 		ids[#ids + 1] = finisher
 		return sequence(ids)
 	end,
 }
 
+-- A line counts now: its talent, its condition, and no better spell in its place.
+function Loop.Fits(e)
+	if e.talent and not ns.Talents.Has(e.talent) or e.when and not e.when() then return false end
+	for _, id in ipairs(e.unless or {}) do
+		if use(id) then return false end
+	end
+	return true
+end
+
 function Loop.FightText()
-	local out, icon = {}, nil
+	local out, icon, combo = {}, nil, nil
 	for _, e in ipairs(Loop.Lines()) do
 		local line, keep, main
 		if type(e) == "string" then
 			line, keep = PLAIN[e](), true
 		else
-			local ok = not (e.talent and not ns.Talents.Has(e.talent)) and not (e.when and not e.when())
-			for _, id in ipairs(e.unless or {}) do
-				if use(id) then ok = false end
-			end
-			line, keep = ok and KINDS[e[1]](e), e.keep
+			line, keep = Loop.Fits(e) and KINDS[e[1]](e), e.keep or e[1] == "combo"
 			main = e[1] == "combo" and e.builder() or (e[1] == "cast" or e[1] == "once" or e[1] == "aoe") and e[2]
 		end
 		if line then
 			out[#out + 1] = { line, keep }
+			if type(e) == "table" and e[1] == "combo" then combo = { e, out[#out], 0 } end
 			icon = icon or main
 		end
 	end
@@ -277,13 +283,18 @@ function Loop.FightText()
 	end
 	local text = join()
 	while #text > MACRO_MAX do
-		-- the icon first, then the least important line that may go
+		-- the icon first, then the least important line that may go, then builders before the finisher
 		if icon then
 			icon = nil
 		else
 			local i = #out
 			while i > 1 and out[i][2] do i = i - 1 end
-			table.remove(out, i > 1 and i or #out)
+			if i == 1 and combo and combo[3] < 4 then
+				combo[3] = combo[3] + 1
+				combo[2][1] = KINDS.combo(combo[1], combo[3])
+			else
+				table.remove(out, i > 1 and i or #out)
+			end
 		end
 		text = join()
 	end
@@ -313,7 +324,8 @@ end
 -- a fight it holds the fight macro. (A macro with /click on our button would do nothing: the game
 -- does not let a macro click a button that runs a macro.)
 -- text: this step's macro, nil: the fight macro. true when the macro now has that text.
-function Loop.Sync(text)
+-- force: also while the macro window is open, for the last moment before a fight.
+function Loop.Sync(text, force)
 	local index = fight.index
 	if not index then return false end
 	text = text or fight.text
@@ -324,7 +336,7 @@ function Loop.Sync(text)
 		body = select(3, GetMacroInfo(index))
 	end
 	if body == text then return true end
-	if InCombatLockdown() or (MacroFrame and MacroFrame:IsShown()) then return false end
+	if InCombatLockdown() or not force and MacroFrame and MacroFrame:IsShown() then return false end
 	pcall(EditMacro, index, MACRO, nil, text)
 	return select(3, GetMacroInfo(index)) == text
 end
@@ -339,15 +351,16 @@ function Loop.Adapt()
 	end
 end
 
--- Returns false when it has to wait for the end of combat.
+-- Returns false when it has to wait for the end of combat. Loop.ready: the character's macros have come
+-- from the server; before that a missing macro may just be late, and making it would leave two.
 function Loop.Build()
 	if InCombatLockdown() then return false end
 	fight.text = Loop.FightText()
-	if not Loop.FindMacro() then
+	if not Loop.FindMacro() and Loop.ready then
 		pcall(CreateMacro, MACRO, "INV_MISC_QUESTIONMARK", fight.text, true)
 		Loop.FindMacro()
 	end
-	if not fight.index and not fight.told then
+	if not fight.index and Loop.ready and not fight.told then
 		fight.told = true
 		print(ns.PREFIX .. L["All character macro slots are taken. Delete one (/macro), then Mindless Grind can make its macro for your action bar."])
 	end

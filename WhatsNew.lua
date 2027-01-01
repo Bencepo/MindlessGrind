@@ -2,7 +2,11 @@
 -- The "What's new" window of BencepoUI shows these lines once after an update.
 local _, ns = ...
 ns.WhatsNew = {
-	{ 1, "Rogues go straight into the fight now. Stealth and Pick Pocket are a choice: off, only for enemies of level 20 and up, where junkboxes can turn up, or before every pull. A click on the symbol or /mindless stealth switches it on and off." },
-	{ 1, "New tab Macros: ready-made macros for your class, for example Pick Pocket before every opener, Bloodrage with Battle Shout or one key for all your pet needs. A click puts one on your cursor. Only for spells you have learned, and a macro you change stays yours. /mindless macros opens it." },
+	{ 1, "Rogues and cats always keep their finisher: when the macro gets too long, other lines go first, then a builder or two." },
+	{ 1, "\"Play as\" counts for each character now. If you play several characters, please choose again." },
+	{ 1, "\"Play the way I do\" always leaves casters a spell to press again, also when your fights by hand took one cast each." },
+	{ 1, "Your own key works after a /reload in combat." },
+	{ 1, "With the macro window open, the macro on your bar still changes to the fight when one starts." },
+	{ 1, "No second macro \"Mindless\" when the game is slow to load your macros." },
 }
-ns.WhatsNewSum = "7bf5bcad"
+ns.WhatsNewSum = "99f5c186"

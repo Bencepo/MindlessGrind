@@ -49,7 +49,7 @@ function Learn.Forget() ids = nil end
 
 local function data(create)
 	local all = ns.db.learn
-	local me = (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+	local me = ns.Me()
 	local tree = ns.Talents.Spec()
 	if create then
 		all[me] = all[me] or {}
@@ -110,6 +110,17 @@ function Learn.Stats()
 	return math.floor(own.n), own.n > 0 and own.time / own.n or 0, math.floor(loop.n), loop.n > 0 and loop.time / loop.n or 0
 end
 
+-- The class list's own filler, for a list without anything to press again: nil when auto attack, Auto
+-- Shot or the wand fill the gaps.
+local function spare(base)
+	local Loop, last = ns.Loop, nil
+	for _, e in ipairs(base) do
+		if e == "attack" or e == "auto" or e == "wand" and ns.db.wand and Loop.Wand() then return nil end
+		if type(e) == "table" and e[1] == "cast" and Loop.Fits(e) and Loop.Known(e[2]) and Loop.On(e[2]) then last = e[2] end
+	end
+	return last and { "cast", last, keep = true }
+end
+
 function Learn.Ready() return ns.db.learned and Learn.Stats() >= Learn.MIN end
 
 -- The class list with the player's own spells and order in it. The frame (target, attack, pet, form,
@@ -165,6 +176,8 @@ function Learn.Lines(base)
 	if #filler > 0 then
 		filler[#filler].keep = true
 		addAll({ filler[#filler] })
+	elseif not combo then
+		out[#out + 1] = spare(base)
 	end
 	for _, e in ipairs(base) do
 		if e == "wand" or type(e) == "table" and e.keep and (combo or #filler == 0) then out[#out + 1] = e end
