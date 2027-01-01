@@ -433,10 +433,10 @@ end
 local function BuildSettings()
 	builtFor = ns.Talents.Spec()
 	settingsWin = UI:CreateWindow({ solid = true, name = "MindlessGrindSettingsFrame", title = "Mindless Grind", addon = ADDON,
-		subtitle = VERSION, width = 420, height = 400, theme = Theme(), accent = Theme().accent,
+		subtitle = VERSION, width = 440, height = 400, theme = Theme(), accent = Theme().accent,
 		db = db, posKey = "settingsPoint", bugUrl = BUG_URL, tabs = true, site = SITE })
 	local w, c = settingsWin, ns.Class
-	local X1, X2 = 16, 220
+	local X1, X2 = 26, 230
 	w:Tab("loop", L["Loop"], "infinity")
 	if Macros then w:Tab("macros", L["Macros"], "grid") end
 	w:Tab("fun", L["Streaks"], "skull")
@@ -450,7 +450,7 @@ local function BuildSettings()
 	b:SetPoint("TOPLEFT", X1, -6)
 	b = sec:Button(L["Own key"], 150, CatchKey, L["Instead of the macro: a key of its own. The mouse wheel works too."], "key")
 	b:SetPoint("TOPLEFT", X2, -6)
-	local now = sec:Text(X1, -42, "", 380)
+	local now = sec:Text(X1, -42, "", 388)
 	now:SetJustifyH("CENTER")
 	w:OnRefresh(function()
 		now:SetText(KeyText() and L["Your key now: %s"]:format(KeyText()) or onBar and L["The macro is on your action bar."] or L["Not set up yet"])
@@ -502,7 +502,7 @@ local function BuildSettings()
 	if c.pet then extra[#extra + 1] = { L["Call and send the pet"], L["Calls your pet and sends it at your target with every pull."], "pet" } end
 	if isRogue then
 		sec = pages.setup:Section("sneak", L["Before the fight"], 54, "eye_off")
-		sec:Dropdown(110, -4, L["Stealth and Pick Pocket"], 220, SNEAK, function() return db.sneak end, SetSneak,
+		sec:Dropdown(120, -4, L["Stealth and Pick Pocket"], 220, SNEAK, function() return db.sneak end, SetSneak,
 			L["For junkboxes: only for humanoids of level 20 and up, where junkboxes can turn up. Before every pull: any humanoid's pockets. A click on the symbol or /mindless stealth switches it off and on. Turn on auto loot in the game's options."])
 	elseif isDruid then
 		extra[#extra + 1] = { Loop.Name(c.stealth) or "Prowl", L["Cats start every pull hidden."], "prowl" }
@@ -531,7 +531,7 @@ local function BuildSettings()
 	sec:Check(X1, -8, L["Skip slow spells in short fights"],
 		L["Damage over time and Hunter's Mark only when your enemies live long enough. Addons cannot read their health, so Mindless Grind measures how long they take to die: their health divided by your damage."],
 		Bool("smart", LoopChanged))
-	local len = sec:Text(X1, -34, "", 380)
+	local len = sec:Text(X1, -34, "", 388)
 	w:OnRefresh(function()
 		len:SetText(L["Your fights last about %d seconds, with %.1f enemies at once."]:format(Loop.Expected("normal"), Loop.Pack()))
 	end)
@@ -539,7 +539,7 @@ local function BuildSettings()
 	sec:Check(X1, -8, L["Play the way I do"],
 		L["Fight by hand for a while: Mindless Grind notes which attacks you use, how often and in which order, and makes your own list from it. Needs %d fights by hand in this build. Stays on your computer."]:format(ns.Learn.MIN),
 		Bool("learned", function() LoopChanged() ShowSettings(true) end))
-	local learned = sec:Text(X1, -34, "", 380)
+	local learned = sec:Text(X1, -34, "", 388)
 	w:OnRefresh(function()
 		local own, ownTime, loop, loopTime = ns.Learn.Stats()
 		if own < ns.Learn.MIN then
@@ -578,7 +578,7 @@ local function BuildSettings()
 		function() return db.streaks end, function(v) db.streaks = v and true or false if not v then Symbol.Streak(0) end end)
 	sec:Slider(X2, -8, L["Streak ends after"], 10, 120, 5, function() return db.streakTime end, function(v) db.streakTime = v end, nil, 120,
 		function(v) return v .. " s" end)
-	sec:Dropdown(110, -58, L["With every kill"], 200, function() return UI:SoundChoices({ { "scale", L["Rising tones"] } }) end,
+	sec:Dropdown(120, -58, L["With every kill"], 200, function() return UI:SoundChoices({ { "scale", L["Rising tones"] } }) end,
 		function() return db.killSound end, function(v)
 			db.killSound = v
 			UI:PlaySound(v == "scale" and "file:Interface\\AddOns\\MindlessGrind\\Sounds\\k01.ogg" or v)
@@ -588,7 +588,7 @@ local function BuildSettings()
 	sec:Check(X2, -8, L["Next small goal"], L["Now and then a short word beside the symbol: kills to your next level, or to your best streak."], Bool("goals", none))
 	sec:Check(X1, -32, L["Vendor hint"], L["One short hint for full bags, worn gear or little ammunition, out of combat."], Bool("vendor", none))
 	sec:Check(X2, -32, L["Receipt"], L["A line in the chat after every session, five minutes after the last kill. A click on it opens the receipt."], Bool("receipt", none))
-	local best = sec:Text(X1, -60, "", 380)
+	local best = sec:Text(X1, -60, "", 388)
 	best:SetJustifyH("CENTER")
 	w:OnRefresh(function() best:SetText(L["Your best streak: x%d. Kills in total: %d."]:format(db.kills.best, db.kills.total)) end)
 
@@ -606,7 +606,7 @@ local function BuildSettings()
 	local back = bar:CreateTexture(nil, "BACKGROUND")
 	back:SetAllPoints()
 	back:SetColorTexture(look.line[1], look.line[2], look.line[3], 0.6)
-	local nextRank = sec:Text(X1, -46, "", 380)
+	local nextRank = sec:Text(X1, -46, "", 388)
 	nextRank:SetJustifyH("CENTER")
 	sec = w:Section("list", L["All ranks"], #Kills.RANKS * 20 + 8, "list")
 	local lines = {}
