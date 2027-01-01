@@ -1,28 +1,29 @@
 # Mindless Grind
 
-**One button that learns how you play and counts your kill streaks. For every class.** Press the same key again and again: Mindless Grind picks the next step, from buffs, pet or Stealth to the target and the fight. It reads your talents and plays your build in WoW Forever.
+**One button that learns how you play.** Press the same key again and again: Mindless Grind picks the next step, from buffs, pet or Stealth to the target and the fight. It reads your talents, learns from your own fights and counts your kill streaks. For all nine classes in WoW Forever.
 
-> **This is a beta.** Tell me how it plays for you: your class, your build and what `/mindless debug` prints. A comment on [CurseForge](https://www.curseforge.com/wow/addons/mindless-grind#comments) or an [issue](https://github.com/Bencepo/MindlessGrind/issues/new/choose) is enough.
+**Website and live demo:** https://bencepo.github.io/mindlessgrind/
+
+> **This is a beta.** Tell me how it plays for you: your class, your build and what `/mindless debug` prints.
 
 ## What it does
 
-- **The whole loop, not just a rotation.** Get ready, find a target, open, fight, next.
-- **All nine classes, every talent tree.** It reads your talents, picks the priority list of your tree and adds the spells your talents bring. Respec, level up or change your weapon and it follows.
-- **Learns how long your fights last.** Damage over time and Hunter's Mark are only used when your enemies live long enough for them.
-- **Near and far, one or many.** It uses what works at your distance, and adds Cleave and other area attacks when your last fights had several enemies at once (needs enemy nameplates).
+- **The whole loop.** Not just a rotation: get ready, find a target, open, fight, next.
+- **All nine classes, every talent tree.** It picks the priority list of your tree and adds the spells your talents bring. Respec, level up or change your weapon and it follows.
 - **Learns from you.** Fight by hand for a while and it makes a list from your own spells and order. The data stays on your computer.
+- **Learns your fights.** Damage over time and Hunter's Mark only when your enemies live long enough for them, Cleave and the like only when your last fights had several enemies at once (needs enemy nameplates).
+- **Kill streaks.** Your kills in a row, a ring that runs down and a tone that climbs with every kill. Or your own sound, or none.
+- **Ranks and a receipt.** Silly titles for your kills in total, and a receipt for every session.
+- **Small hints.** Kills to your next level or best streak, and one hint when full bags, worn gear or little ammunition call for a vendor.
 - **Made for each class.** Rogues pick pockets from Stealth before the opener, hunters and warlocks send their pet, druids fight as cat, bear or caster, casters fall back to the wand.
-- **No key binding changes.** Drop the macro on your action bar and press the key you already have there. A key of its own works too.
-- **Your loop.** A switch for every spell and buff of your build. Spells you have not learned yet are skipped.
-- **Small and out of the way.** A round symbol shows the next spell and your key while you press, and fades when you stop.
-- **Kill streaks.** It counts your kills in a row, with a ring that runs down and tones that climb. Silly ranks for your total and a receipt after every session.
-- **One vendor hint** for full bags, worn gear and little ammunition.
-- **Farm spots.** With [Bonanza](https://www.curseforge.com/wow/addons/bonanza) the settings open a list of spots for your level.
+- **Out of the way.** A small round symbol shows the next spell and your key while you press, and fades when you stop. Size, opacity and colour are yours.
 
 ## How to use
 
-- `/mindless macro` puts the macro on your cursor. Drop it on your action bar and press that key.
-- `/mindless` opens the settings. `/mindless test` shows a streak, `/mindless receipt` the receipt. Move the symbol in the game's Edit Mode or drag it.
+- `/mindless macro` puts the macro on your cursor. Drop it on your action bar and press the key you already have there. A key of its own works too.
+- `/mindless` or the minimap button opens the settings, with a switch for every spell and buff of your build.
+- `/mindless test` shows a streak, `/mindless receipt` the receipt. Move the symbol in the game's Edit Mode or drag it.
+- With [Bonanza](https://www.curseforge.com/wow/addons/bonanza) the settings open a list of farm spots for your level.
 
 ## Good to know
 
