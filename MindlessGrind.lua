@@ -143,13 +143,14 @@ end
 
 local function TakeMacro()
 	if InCombatLockdown() then print(PREFIX .. L["Not in combat."]) return end
-	Loop.Build()
+	local told = Loop.fight.told
+	Loop.Build() -- says it itself the first time
 	if not Loop.fight.index and not Loop.ready then
 		print(PREFIX .. L["Your macros are still loading. Try again in a moment."])
 	elseif Loop.fight.index then
 		PickupMacro(Loop.fight.index)
 		print(PREFIX .. L["The macro is on your cursor: drop it on your action bar."])
-	else
+	elseif told then
 		print(PREFIX .. Loop.FULL)
 	end
 end
@@ -246,6 +247,11 @@ local function Tick(_, elapsed)
 end
 
 local ToggleSettings
+
+local function SetHidden(hidden)
+	db.hidden = hidden
+	if not hidden then Symbol.Touch() end
+end
 
 local function Tip(owner, title, ...)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
@@ -383,8 +389,17 @@ local function SpellSwitches(sec, y, ids, x1, x2, after, packs)
 	end
 end
 
-local builtFor, builtMacros -- the build and the macros the settings window shows
+local builtFor -- what the settings window shows, see Sign
 local ShowSettings
+
+-- The build, its spells (learned or not) and the macros: when it changes, the window is out of date.
+local function Sign()
+	local s = { ns.Talents.Spec(), Macros and Macros.Sign() or "" }
+	local function add(id) s[#s + 1] = id .. (Loop.Known(id) and "+" or "-") end
+	for _, e in ipairs(ns.Class.prep) do add(Loop.PrepKey(e)) end
+	for _, id in ipairs((Loop.Switches())) do add(id) end
+	return table.concat(s, " ")
+end
 
 -- The helpful macros of the class: icon, name, one line, and a button that hands it over.
 local function MacroPage(w)
@@ -431,11 +446,10 @@ local function MacroPage(w)
 		end
 		count:SetText(L["Character macros in use: %d"]:format(Macros.Count()))
 	end)
-	return Macros.Sign()
 end
 
 local function BuildSettings()
-	builtFor = ns.Talents.Spec()
+	builtFor = Sign()
 	settingsWin = UI:CreateWindow({ solid = true, name = "MindlessGrindSettingsFrame", title = "Mindless Grind", addon = ADDON,
 		subtitle = VERSION, width = 440, height = 400, theme = Theme(), accent = Theme().accent,
 		db = db, posKey = "settingsPoint", bugUrl = BUG_URL, tabs = true, site = SITE })
@@ -570,7 +584,7 @@ local function BuildSettings()
 
 	if Macros then
 		w:Tab("macros")
-		builtMacros = MacroPage(w)
+		MacroPage(w)
 	end
 
 	w:Tab("fun")
@@ -641,7 +655,7 @@ local function BuildSettings()
 	w:Tab("look")
 	sec = w:Section("symbol", L["Symbol"], 112, "circle")
 	sec:Check(X1, -8, L["Show the symbol"], L["It comes when you press and fades when you stop. Hidden, your key keeps working."],
-		function() return not db.hidden end, function(v) db.hidden = not v end)
+		function() return not db.hidden end, function(v) SetHidden(not v) end)
 	sec:Check(X2, -8, L["Lock position"], L["The game's Edit Mode always moves it."], Bool("locked", none))
 	sec:Check(X1, -32, L["Hide when the macro is on my bar"], L["Streaks and goals are part of the symbol and hide with it."], Bool("hideOnBar", none))
 	for i, o in ipairs({ Symbol.SizeSlider, Symbol.AlphaSlider }) do
@@ -665,9 +679,9 @@ local function BuildSettings()
 	w:Footer()
 end
 
--- A window for the build played now: after a change of the build it is made again.
+-- A window for the build played now: after a change (see Sign) it is made again.
 ShowSettings = function(again)
-	if settingsWin and (again or builtFor ~= ns.Talents.Spec() or Macros and builtMacros ~= Macros.Sign()) then
+	if settingsWin and (again or builtFor ~= Sign()) then
 		settingsWin:Hide()
 		settingsWin = nil
 	end
@@ -692,8 +706,7 @@ SlashCmdList.MINDLESSGRIND = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if UI then UI:Trail(ADDON, "/mindless " .. msg) end
 	if button and (msg == "symbol" or msg == "show" or msg == "hide") then
-		if msg == "symbol" then db.hidden = not db.hidden else db.hidden = msg == "hide" end
-		if not db.hidden then Symbol.Touch() end
+		if msg == "symbol" then SetHidden(not db.hidden) else SetHidden(msg == "hide") end
 	elseif button and msg == "macro" then
 		TakeMacro()
 	elseif button and Macros and msg == "macros" then
@@ -727,7 +740,7 @@ local function RegisterMinimap()
 	LDBIcon:Register(ADDON, LDB:NewDataObject(ADDON, { type = "launcher", text = "Mindless Grind",
 		icon = "Interface\\AddOns\\MindlessGrind\\Icons\\minimap",
 		OnClick = function(_, b)
-			if b == "RightButton" then db.hidden = not db.hidden else ToggleSettings() end
+			if b == "RightButton" then SetHidden(not db.hidden) else ToggleSettings() end
 		end,
 		OnTooltipShow = function(tt)
 			tt:AddLine("Mindless Grind")

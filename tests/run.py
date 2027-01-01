@@ -222,6 +222,34 @@ L.execute('ev("SPELLS_CHANGED") ev("PLAYER_ENTERING_WORLD") until_(T0+2)'); asse
 L.execute('SlashCmdList.MINDLESSGRIND("macro")'); assert len(list(g.MACROS))==0 and 'still loading' in LOG[-1]
 L.execute('MACROS={{"Mindless","/old"}} ev("UPDATE_MACROS") until_(T0+9) tick()'); assert len(list(g.MACROS))==1 and g.MACROS[1][2]!='/old'
 L.execute('MACROS={} ev("UPDATE_MACROS") until_(T0+12)'); assert len(list(g.MACROS))==1; print('late macros: OK')
+# found in the code review of January 2027
+def check(name,ok): print(('ok   ' if ok else 'FAIL ')+name); BAD.extend([] if ok else [name])
+BAD=[]
+L,g,ns,x=go('DRUID',CL['DRUID'],2) # the build chosen by hand belongs to one character
+ns.Talents.Choose(1); mine=ns.Talents.Spec(); L.execute('UnitName=function() return "Q" end'); check('chosen build per character',mine==1 and ns.Talents.Spec()==2)
+L,g,ns,x=go('DRUID',CL['DRUID'],2) # the settings window follows form and new spells
+L.execute('WINS=0'); L.eval('function(ui) local o=ui.CreateWindow ui.CreateWindow=function(...) WINS=WINS+1 return o(...) end end')(ns.UI)
+toggle='SlashCmdList.MINDLESSGRIND("") SlashCmdList.MINDLESSGRIND("")'
+L.execute(toggle+toggle); check('window kept while nothing changed',g.WINS==1)
+g.MindlessGrindDB.form='bear'; L.execute('ev("SPELLS_CHANGED") timers() '+toggle); check('window follows the form',g.WINS==2)
+L,g,ns,x=go('DRUID',[i for i in CL['DRUID'] if i!=1822],2); L.execute('WINS=0'); L.eval('function(ui) local o=ui.CreateWindow ui.CreateWindow=function(...) WINS=WINS+1 return o(...) end end')(ns.UI)
+L.execute(toggle); g.KN[1822]=True; L.execute('ev("SPELLS_CHANGED") timers() '+toggle); check('window follows a new spell',g.WINS==2)
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1); K=ns.Kills # experience per kill when several die within a second
+xpf=L.eval('function(v) XP=v for _,f in ipairs(ALL) do if f.scripts.OnEvent and f~=EV then pcall(f.scripts.OnEvent,f,"PLAYER_XP_UPDATE") end end end')
+xpf(200); g.NOW+=5; SAID=[]; L.eval('function(s,f) s.Note=f end')(ns.Symbol,lambda t,*a: SAID.append(t)); L.execute('timers()')
+for v in (300,400,500): K.Report('target'); xpf(v); L.execute('timers()'); g.NOW+=0.4
+check('kills to level after a pack %s'%SAID,SAID==['5 kills to level'])
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1) # a new rank of a spell outside the class list stays one spell
+g.SN[900001]=g.SN[900002]='Volley'; L.execute(LIVE+' ev("PLAYER_TARGET_CHANGED") '+CAST%900001+DEAD+' ev("SPELLS_CHANGED") timers() '+LIVE+' ev("PLAYER_TARGET_CHANGED") '+CAST%900002+DEAD)
+own=list(g.MindlessGrindDB.learn['P - R'][1].own.s.keys()); check('ranks learned as one spell',own==[900001])
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1) # one press takes the next enemy and kills it with one hit
+L.execute(LIVE+' COMBAT=true ns=nil press() ev("PLAYER_TARGET_CHANGED") '+CAST%3044+DEAD); check('one-hit kill counts for the button',(ns.Learn.Stats()[0],ns.Learn.Stats()[2])==(0,1))
+L.execute('NOW=NOW+3 '+LIVE+' ev("PLAYER_TARGET_CHANGED") '+CAST%3044+DEAD); check('next one by hand',ns.Learn.Stats()[0]==1)
+L,g,ns=run('HUNTER',CL['HUNTER']); L.execute('ev("SPELLS_CHANGED") timers()'); early=len(list(g.MACROS)) # macros are not there before the world is
+L.execute('ev("PLAYER_ENTERING_WORLD") timers()'); check('no macro before the world is there',early==0 and len(list(g.MACROS))==1)
+LOG=[]; L,g,ns=run('HUNTER',CL['HUNTER']); g.print=lambda *a: LOG.append(a[0]); ns.Loop.ready=True; L.execute('CreateMacro=function() end SlashCmdList.MINDLESSGRIND("macro")'); check('full macro slots told once',len(LOG)==1 and 'slots are taken' in LOG[0])
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1); L.execute('TIMERS={}'); g.MindlessGrindDB.streaks=False; ns.Kills.streak=4; L.execute('SlashCmdList.MINDLESSGRIND("test") timers()'); check('test leaves no streak when streaks are off',ns.Symbol.frame.streak.txt=='')
+assert not BAD,BAD; print('review: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')
 a=ns.Classes.DRUID.anchors; g.NODES=L.table_from([L.table_from(n) for n in [(1,a[1][1],5),(2,a[2][1],1),(3,a[3][1],0)]])

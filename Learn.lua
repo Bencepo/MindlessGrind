@@ -18,7 +18,7 @@ local KEEP = 60 -- fights that count; then the old ones fade, so it follows new 
 local AUTO = { [75] = true, [5019] = true }
 local read, issecret = ns.read, ns.issecret
 
-local casts, byLoop = {}, false
+local casts, byLoop, pressedAt = {}, false, -10
 
 -- One ID for all ranks of a spell: the first one seen in this build's data or the class lists.
 local ids, listed = nil, {}
@@ -36,6 +36,13 @@ local function baseID(spellID)
 					for i = 2, #e do add(e[i]) end
 					if e.builder then add(e.builder()) add(e.finisher()) end
 				end
+			end
+		end
+		-- spells outside the class lists keep the ID they were learned with, whatever rank comes next
+		for _, tree in pairs(ns.db.learn[ns.Me()] or {}) do
+			for id in pairs(tree.own.s) do
+				local n = Loop.Name(id)
+				if n and not ids[n] then ids[n] = id end
 			end
 		end
 	end
@@ -58,10 +65,11 @@ local function data(create)
 	return all[me] and all[me][tree]
 end
 
-function Learn.NewTarget() casts, byLoop = {}, false end
+-- A press in combat can take the next enemy and hit it at once: then the press came a moment before.
+function Learn.NewTarget() casts, byLoop = {}, GetTime() - pressedAt < 0.5 end
 
 -- The button or the macro was pressed in this fight.
-function Learn.Pressed() byLoop = true end
+function Learn.Pressed() byLoop, pressedAt = true, GetTime() end
 
 function Learn.Any() return #casts > 0 end
 
@@ -155,15 +163,13 @@ function Learn.Lines(base)
 		end
 	end
 	table.sort(list, function(a, b) return a.pos < b.pos or a.pos == b.pos and a.id < b.id end)
-	local pull, once, ready, filler = {}, { "once", force = true }, {}, {}
+	local pull, once, ready, filler = {}, { "once", force = true }, {}, nil
 	for _, s in ipairs(list) do
 		if s.pos < 1.3 and s.per < 1.2 and not next(pull) then pull[1] = { "open", s.id, force = true }
 		elseif s.cd then ready[#ready + 1] = { "cast", s.id, force = true }
 		elseif s.per < 1.3 then once[#once + 1] = s.id
-		else filler[#filler + 1] = { "cast", s.id, force = true, per = s.per } end
+		elseif not filler or s.per >= filler.per then filler = { "cast", s.id, force = true, keep = true, per = s.per } end
 	end
-	-- a spell without a cooldown stops everything below it, so the one used most comes last
-	table.sort(filler, function(a, b) return a.per < b.per end)
 	local out = {}
 	local function addAll(t) for _, e in ipairs(t) do out[#out + 1] = e end end
 	for _, e in ipairs(base) do
@@ -173,14 +179,14 @@ function Learn.Lines(base)
 	if #once > 1 then out[#out + 1] = once end
 	addAll(ready)
 	if combo then out[#out + 1] = combo end
-	if #filler > 0 then
-		filler[#filler].keep = true
-		addAll({ filler[#filler] })
+	-- a spell without a cooldown stops everything below it: only the one used most, and last
+	if filler then
+		out[#out + 1] = filler
 	elseif not combo then
 		out[#out + 1] = spare(base)
 	end
 	for _, e in ipairs(base) do
-		if e == "wand" or type(e) == "table" and e.keep and (combo or #filler == 0) then out[#out + 1] = e end
+		if e == "wand" or type(e) == "table" and e.keep and (combo or not filler) then out[#out + 1] = e end
 	end
 	return out
 end

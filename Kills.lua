@@ -26,6 +26,7 @@ local STEPS = { [100] = true, [50] = true, [25] = true, [10] = true, [5] = true,
 
 local moment, momentAt = {}, -10
 local momentKills = 0
+local unpaid = 0 -- kills of this moment whose experience is not matched yet
 local gained, gainedAt = 0, -10 -- experience that came in just now
 local xpPer, xpWas, lastStep -- experience per kill (average), experience before, the last number announced
 
@@ -149,14 +150,14 @@ local function toLevel()
 	if GetMaxPlayerLevel and UnitLevel("player") >= GetMaxPlayerLevel() then return nil end
 	local now, all = UnitXP("player"), UnitXPMax("player")
 	if issecret(now) or issecret(all) or not all or all <= 0 then return nil end
-	return math.ceil((all - now) / xpPer)
+	return math.ceil((all - now) / xpPer - 0.01) -- the average can be a hair below a whole number
 end
 
 -- The experience can come in before or after the word of the kill, so it is matched a moment later.
 local function learnXP()
 	if gained <= 0 or GetTime() - gainedAt > MOMENT then return end
-	local one = gained / math.max(momentKills, 1)
-	gained = 0
+	local one = gained / math.max(unpaid, 1)
+	gained, unpaid = 0, 0
 	xpPer = xpPer and xpPer * 0.7 + one * 0.3 or one
 end
 
@@ -181,7 +182,7 @@ end
 
 local function count()
 	local db, all = ns.db, store()
-	Kills.counted = Kills.counted + 1
+	Kills.counted, unpaid = Kills.counted + 1, unpaid + 1
 	all.total = all.total + 1
 	if Kills.streak == 0 then Kills.bestBefore = all.best end
 	Kills.streak, Kills.left = Kills.streak + 1, db.streakTime
@@ -211,12 +212,12 @@ function Kills.Test()
 	Symbol.Spin()
 	Symbol.Note(QUIPS[10])
 	Kills.Sound(10)
-	C_Timer.After(6, function() Symbol.Streak(Kills.streak, db.streakTime) end)
+	C_Timer.After(6, function() Symbol.Streak(db.streaks and Kills.streak or 0, db.streakTime, Kills.left) end)
 end
 
 function Kills.Report(who)
 	local now = GetTime()
-	if now - momentAt > MOMENT then moment, momentKills = {}, 0 end
+	if now - momentAt > MOMENT then moment, momentKills, unpaid = {}, 0, 0 end
 	momentAt = now
 	Kills.by[who] = Kills.by[who] + 1
 	moment[who] = (moment[who] or 0) + 1

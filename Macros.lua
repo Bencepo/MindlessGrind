@@ -183,10 +183,10 @@ function Macros.List()
 	return groups, later
 end
 
--- Which macros can be made, as one word: when it changes, the settings page is out of date.
+-- The macros that can be made, as one text: when it changes, the settings page is out of date.
 function Macros.Sign()
 	local s = {}
-	for _, g in ipairs(Macros.List()) do for i = 3, #g do s[#s + 1] = g[i].key end end
+	for _, g in ipairs(Macros.List()) do for i = 3, #g do s[#s + 1] = g[i].text end end
 	return table.concat(s, " ")
 end
 

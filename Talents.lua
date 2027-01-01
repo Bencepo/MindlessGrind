@@ -45,11 +45,11 @@ local function rankOf(node)
 	return r
 end
 
--- Reads everything again. True when the build (tree or a talent) changed.
+-- Reads everything again.
 function Talents.Read()
 	local id = C_Traits and configID()
 	local config = id and read(C_Traits.GetConfigInfo, id)
-	if type(config) ~= "table" or type(config.treeIDs) ~= "table" then return false end
+	if type(config) ~= "table" or type(config.treeIDs) ~= "table" then return end
 	local anchor = {}
 	for tree, list in ipairs(ns.Class.anchors) do
 		for _, spell in ipairs(list) do anchor[spell] = tree end
@@ -78,7 +78,7 @@ function Talents.Read()
 			end
 		end
 	end
-	if #nodes == 0 then return false end
+	if #nodes == 0 then return end
 	local points = { 0, 0, 0 }
 	for _, n in ipairs(nodes) do
 		local tree = n.tree
@@ -100,12 +100,7 @@ function Talents.Read()
 	for tree = 1, 3 do
 		if points[tree] > most then spec, most = tree, points[tree] end
 	end
-	local changed = spec ~= Talents.spec
-	for spell, rank in pairs(ranks) do
-		if (Talents.ranks[spell] or 0) ~= rank then changed = true end
-	end
 	Talents.points, Talents.ranks, Talents.spec = points, ranks, spec
-	return changed
 end
 
 function Talents.Has(spell) return (Talents.ranks[spell] or 0) > 0 end

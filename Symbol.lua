@@ -87,13 +87,14 @@ function Symbol.Paint(texture, idle, key)
 end
 
 local paused
-function Symbol.Streak(n, window)
+-- left: seconds until the streak ends, all of the window after a kill
+function Symbol.Streak(n, window, left)
 	f.streak:SetText(n >= 2 and "x" .. n or "")
 	f.clock:SetShown(n >= 2)
 	f.ring:SetAlpha(n >= 2 and 0.25 or 1)
 	if n >= 2 then
 		paused = nil
-		Symbol.Clock(window, window, InCombatLockdown())
+		Symbol.Clock(left or window, window, InCombatLockdown())
 		Symbol.Touch()
 	end
 end
