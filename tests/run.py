@@ -183,8 +183,75 @@ n=len(list(g.MACROS)); g.COMBAT=True; M.MakeAll(); g.COMBAT=False; assert len(li
 full=src; exec(src.replace("'Macros.lua',",""))
 L,g,ns=run('ROGUE',CL['ROGUE']); assert ns.Macros is None
 L.execute('ev("PLAYER_ENTERING_WORLD") timers() timers() SlashCmdList.MINDLESSGRIND("macros") EV.scripts.OnUpdate(EV,1)'); exec(full); print('without Macros.lua: OK')
+# a macro that is too long gives up lines and builders, never the finisher
+def rogue(points,snd,pack,extra=()):
+    L,g,ns=run('ROGUE',[1752,2098,5171,14251,13877,*extra]); g.MindlessGrindDB.points=points; g.MindlessGrindDB.spells[5171]=snd
+    L.execute('ev("PLAYER_ENTERING_WORLD") timers() timers() MindlessGrindDB.fights["P - R"]={pack=%s}'%pack); ns.Loop.Build(); return ns.Loop.fight.text
+for points in range(1,6):
+    for snd in (False,True):
+        for pack in (1,3):
+            for extra in ((),(1329283,)):
+                f=rogue(points,snd,pack,extra); assert len(f)<=255 and 'Eviscerate' in f and ('Slice and Dice' in f)==snd and f.endswith('/cast Sinister Strike'),(points,snd,pack,f)
+assert rogue(5,False,3).count('Sinister Strike')==6 and 'Riposte' in rogue(5,False,3); print('long macro: OK')
+# the chosen tree belongs to one character
+L,g,ns=run('HUNTER',CL['HUNTER']); T=ns.Talents; T.Choose(2); assert T.Spec()==2
+g.UnitName=lambda *a:'Other'; assert T.Choice()=='auto' and T.Spec()==1
+g.UnitName=lambda *a:'P'; assert T.Choice()==2; T.Choose('auto'); assert T.Choice()=='auto'
+def old(fights):
+    g.MindlessGrindDB=L.eval('{spec=2,fights=%s}'%fights); L.execute('ev("PLAYER_LOGIN")'); assert g.MindlessGrindDB.spec is None; return ns.Talents.Choice()
+assert old('{["P - R"]={}}')==2 and old('{}')==2 and old('{["P - R"]={},["Other - R"]={}}')=='auto'; print('tree per character: OK')
+# learned from fights with one cast each: something is left to press again
+def once(cls,tree,own,setup=''):
+    L,g,ns,x=go(cls,CL[cls],tree,(),setup); L.execute('MindlessGrindDB.learned=true MindlessGrindDB.learn["P - R"]={[%d]={own={n=20,time=100,s={%s}},loop={n=0,time=0}}}'%(tree,own))
+    ns.Loop.Build(); return ns.Loop.fight.text.split('\n')
+assert once('MAGE',3,'[116]={20,20,20}')[-1]=='/cast Frostbolt'
+assert once('WARLOCK',2,'[172]={20,20,20},[686]={22,20,40}')[-1]=='/cast Shadow Bolt'
+f=once('MAGE',3,'[116]={20,20,20}','WAND=true'); assert '!Shoot' in f[-1] and '/cast Frostbolt' not in f
+assert '/cast Lightning Bolt' not in once('SHAMAN',2,'[403]={20,20,20}'); print('learned filler: OK')
+# /reload in combat: the key has its macro from the login on, with and without the macro there
+L,g,ns=run('ROGUE',[1752,2098]); A=g.MindlessGrindButton.attr; assert A.macro1 is None and 'Eviscerate' in A.macrotext1
+L.execute('MACROS={{"Mindless","/fight"}} ev("PLAYER_LOGIN") COMBAT=true ev("PLAYER_ENTERING_WORLD") timers() timers() tick()')
+A=g.MindlessGrindButton.attr; assert A.macro1==121 and A.macrotext1 is None and g.MACROS[1][2]=='/fight'; print('reload in combat: OK')
+# the macro window is open when a fight starts
+L,g,ns=run('ROGUE',[1752,2098]); L.execute('ev("PLAYER_ENTERING_WORLD") timers() timers() tick() MacroFrame=NEW() tick()'); assert 'castsequence' not in g.MACROS[1][2]
+L.execute('ev("PLAYER_REGEN_DISABLED") COMBAT=true tick()'); assert g.MACROS[1][2]==ns.Loop.fight.text and 'castsequence' in g.MACROS[1][2]; print('macro window: OK')
+# nothing is made before the macros came from the server
+L,g,ns=run('ROGUE',[1752,2098]); g.print=lambda *a: LOG.append(a[0]); n0=len(LOG)
+L.execute('D={} C_Timer.After=function(d,f) D[#D+1]={NOW+d,f} end until_=function(t) NOW=t for i=1,99 do local x for k,v in ipairs(D) do if v[1]<=t and (not x or v[1]<D[x][1]) then x=k end end if not x then return end table.remove(D,x)[2]() end end T0=NOW')
+L.execute('ev("SPELLS_CHANGED") ev("PLAYER_ENTERING_WORLD") until_(T0+2)'); assert len(list(g.MACROS))==0 and len(LOG)==n0
+L.execute('SlashCmdList.MINDLESSGRIND("macro")'); assert len(list(g.MACROS))==0 and 'still loading' in LOG[-1]
+L.execute('MACROS={{"Mindless","/old"}} ev("UPDATE_MACROS") until_(T0+9) tick()'); assert len(list(g.MACROS))==1 and g.MACROS[1][2]!='/old'
+L.execute('MACROS={} ev("UPDATE_MACROS") until_(T0+12)'); assert len(list(g.MACROS))==1; print('late macros: OK')
+# found in the code review of January 2027
+def check(name,ok): print(('ok   ' if ok else 'FAIL ')+name); BAD.extend([] if ok else [name])
+BAD=[]
+L,g,ns,x=go('DRUID',CL['DRUID'],2) # the build chosen by hand belongs to one character
+ns.Talents.Choose(1); mine=ns.Talents.Spec(); L.execute('UnitName=function() return "Q" end'); check('chosen build per character',mine==1 and ns.Talents.Spec()==2)
+L,g,ns,x=go('DRUID',CL['DRUID'],2) # the settings window follows form and new spells
+L.execute('WINS=0'); L.eval('function(ui) local o=ui.CreateWindow ui.CreateWindow=function(...) WINS=WINS+1 return o(...) end end')(ns.UI)
+toggle='SlashCmdList.MINDLESSGRIND("") SlashCmdList.MINDLESSGRIND("")'
+L.execute(toggle+toggle); check('window kept while nothing changed',g.WINS==1)
+g.MindlessGrindDB.form='bear'; L.execute('ev("SPELLS_CHANGED") timers() '+toggle); check('window follows the form',g.WINS==2)
+L,g,ns,x=go('DRUID',[i for i in CL['DRUID'] if i!=1822],2); L.execute('WINS=0'); L.eval('function(ui) local o=ui.CreateWindow ui.CreateWindow=function(...) WINS=WINS+1 return o(...) end end')(ns.UI)
+L.execute(toggle); g.KN[1822]=True; L.execute('ev("SPELLS_CHANGED") timers() '+toggle); check('window follows a new spell',g.WINS==2)
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1); K=ns.Kills # experience per kill when several die within a second
+xpf=L.eval('function(v) XP=v for _,f in ipairs(ALL) do if f.scripts.OnEvent and f~=EV then pcall(f.scripts.OnEvent,f,"PLAYER_XP_UPDATE") end end end')
+xpf(200); g.NOW+=5; SAID=[]; L.eval('function(s,f) s.Note=f end')(ns.Symbol,lambda t,*a: SAID.append(t)); L.execute('timers()')
+for v in (300,400,500): K.Report('target'); xpf(v); L.execute('timers()'); g.NOW+=0.4
+check('kills to level after a pack %s'%SAID,SAID==['5 kills to level'])
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1) # a new rank of a spell outside the class list stays one spell
+g.SN[900001]=g.SN[900002]='Volley'; L.execute(LIVE+' ev("PLAYER_TARGET_CHANGED") '+CAST%900001+DEAD+' ev("SPELLS_CHANGED") timers() '+LIVE+' ev("PLAYER_TARGET_CHANGED") '+CAST%900002+DEAD)
+own=list(g.MindlessGrindDB.learn['P - R'][1].own.s.keys()); check('ranks learned as one spell',own==[900001])
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1) # one press takes the next enemy and kills it with one hit
+L.execute(LIVE+' COMBAT=true ns=nil press() ev("PLAYER_TARGET_CHANGED") '+CAST%3044+DEAD); check('one-hit kill counts for the button',(ns.Learn.Stats()[0],ns.Learn.Stats()[2])==(0,1))
+L.execute('NOW=NOW+3 '+LIVE+' ev("PLAYER_TARGET_CHANGED") '+CAST%3044+DEAD); check('next one by hand',ns.Learn.Stats()[0]==1)
+L,g,ns=run('HUNTER',CL['HUNTER']); L.execute('ev("SPELLS_CHANGED") timers()'); early=len(list(g.MACROS)) # macros are not there before the world is
+L.execute('ev("PLAYER_ENTERING_WORLD") timers()'); check('no macro before the world is there',early==0 and len(list(g.MACROS))==1)
+LOG=[]; L,g,ns=run('HUNTER',CL['HUNTER']); g.print=lambda *a: LOG.append(a[0]); ns.Loop.ready=True; L.execute('CreateMacro=function() end SlashCmdList.MINDLESSGRIND("macro")'); check('full macro slots told once',len(LOG)==1 and 'slots are taken' in LOG[0])
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1); L.execute('TIMERS={}'); g.MindlessGrindDB.streaks=False; ns.Kills.streak=4; L.execute('SlashCmdList.MINDLESSGRIND("test") timers()'); check('test leaves no streak when streaks are off',ns.Symbol.frame.streak.txt=='')
+assert not BAD,BAD; print('review: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')
 a=ns.Classes.DRUID.anchors; g.NODES=L.table_from([L.table_from(n) for n in [(1,a[1][1],5),(2,a[2][1],1),(3,a[3][1],0)]])
 L.execute('ev("TRAIT_CONFIG_UPDATED") timers() timers()'); print('after respec:',ns.Talents.Name(ns.Talents.Spec()),ns.Loop.fight.text.replace('\n',' | '))
-L.execute('MindlessGrindDB.spec=3'); L.execute('ev("SPELLS_CHANGED") timers()'); print(ns.Talents.Spec(),'OK')
+L.execute('MindlessGrindDB.specs["P - R"]=3'); L.execute('ev("SPELLS_CHANGED") timers()'); print(ns.Talents.Spec(),'OK')

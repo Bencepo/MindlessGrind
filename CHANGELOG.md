@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1-beta
+
+- Rogues and cats always keep their finisher: when the macro gets too long, other lines go first, then a builder or two.
+- "Play as" counts for each character now. If you play several characters, please choose again.
+- "Play the way I do" always leaves casters a spell to press again, also when your fights by hand took one cast each.
+- Your own key works after a `/reload` in combat.
+- With the macro window open, the macro on your bar still changes to the fight when one starts.
+- No second macro "Mindless" when the game is slow to load your macros.
+- The settings show the right spells after you switch a druid between cat and bear or learn a new spell.
+- "Kills to level" is right again after several enemies died at once.
+- Learning from you: a new rank no longer counts as another spell, and enemies that die to one press of the button no longer count as fights by hand.
+- The message about full macro slots comes once, and the streak test no longer leaves a streak behind when streaks are off.
+- The symbol shows up at once when you switch it on in the settings or on the minimap button.
+
 ## 0.2.0-beta
 
 - Rogues go straight into the fight now. Stealth and Pick Pocket are a choice: off, only for enemies of level 20 and up, where junkboxes can turn up, or before every pull. A click on the symbol or `/mindless stealth` switches it on and off.

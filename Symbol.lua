@@ -62,10 +62,10 @@ local function setNote(text, bag)
 	end
 end
 
-function Symbol.Note(text, seconds)
-	noteTill, noted = now() + (seconds or NOTE), text
+function Symbol.Note(text)
+	noteTill, noted = now() + NOTE, text
 	setNote(text, false)
-	Symbol.Touch(seconds or NOTE)
+	Symbol.Touch(NOTE)
 end
 
 -- What is missing (the macro); nil: all set. Stays until it is solved.
@@ -80,8 +80,6 @@ end
 -- hidden: switched off by the player, or not needed with the macro on the bar
 function Symbol.Off(hidden) off = hidden end
 
-function Symbol.Edit(on) editing = on end
-
 function Symbol.Paint(texture, idle, key)
 	f.icon:SetTexture(texture or ICONS .. "logo")
 	f.icon:SetDesaturated(idle)
@@ -89,13 +87,14 @@ function Symbol.Paint(texture, idle, key)
 end
 
 local paused
-function Symbol.Streak(n, window)
+-- left: seconds until the streak ends, all of the window after a kill
+function Symbol.Streak(n, window, left)
 	f.streak:SetText(n >= 2 and "x" .. n or "")
 	f.clock:SetShown(n >= 2)
 	f.ring:SetAlpha(n >= 2 and 0.25 or 1)
 	if n >= 2 then
 		paused = nil
-		Symbol.Clock(window, window, InCombatLockdown())
+		Symbol.Clock(left or window, window, InCombatLockdown())
 		Symbol.Touch()
 	end
 end
@@ -239,8 +238,8 @@ function Symbol.Create(T, actions)
 	Symbol.Layout()
 
 	UI:EditMode(f, { addon = ADDON, label = "Mindless Grind", theme = T,
-		onEnter = function() Symbol.Edit(true) f:Show() end,
-		onExit = function() Symbol.Edit(false) end,
+		onEnter = function() editing = true f:Show() end,
+		onExit = function() editing = false end,
 		onMoved = function() save() f.note.said = nil end,
 		sliders = { Symbol.SizeSlider, Symbol.AlphaSlider } })
 end

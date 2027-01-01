@@ -12,19 +12,27 @@ local Talents = { points = { 0, 0, 0 }, ranks = {}, names = {}, spec = nil }
 ns.Talents = Talents
 
 local issecret = issecretvalue or function() return false end
+ns.issecret = issecret
 
-local function get(fn, ...)
+-- The character, as the key of everything saved per character.
+function ns.Me() return (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?") end
+
+-- The value of a game function, or nil when it fails or the game hides the value.
+local function read(fn, ...)
 	if not fn then return nil end
-	local ok, v = pcall(fn, ...)
-	if ok and not issecret(v) then return v end
+	local ok, a, b = pcall(fn, ...)
+	if not ok or issecret(a) then return nil end
+	if issecret(b) then b = nil end
+	return a, b
 end
+ns.read = read
 
 local function configID()
-	local id = C_ClassTalents and get(C_ClassTalents.GetActiveConfigID)
+	local id = C_ClassTalents and read(C_ClassTalents.GetActiveConfigID)
 	if id then return id end
 	local si = C_SpecializationInfo
 	if si and si.GetCombatConfigIDForSpecGroup then
-		return get(si.GetCombatConfigIDForSpecGroup, get(si.GetActiveSpecGroup) or 1)
+		return read(si.GetCombatConfigIDForSpecGroup, read(si.GetActiveSpecGroup) or 1)
 	end
 end
 
@@ -37,25 +45,25 @@ local function rankOf(node)
 	return r
 end
 
--- Reads everything again. True when the build (tree or a talent) changed.
+-- Reads everything again.
 function Talents.Read()
 	local id = C_Traits and configID()
-	local config = id and get(C_Traits.GetConfigInfo, id)
-	if type(config) ~= "table" or type(config.treeIDs) ~= "table" then return false end
+	local config = id and read(C_Traits.GetConfigInfo, id)
+	if type(config) ~= "table" or type(config.treeIDs) ~= "table" then return end
 	local anchor = {}
 	for tree, list in ipairs(ns.Class.anchors) do
 		for _, spell in ipairs(list) do anchor[spell] = tree end
 	end
 	local ranks, nodes, treeOfGroup, nameOfGroup = {}, {}, {}, {}
 	for _, treeID in ipairs(config.treeIDs) do
-		for _, g in ipairs(get(C_Traits.GetGroupDisplayInfoByTreeID, treeID) or {}) do nameOfGroup[g.groupID] = g.displayName or "" end
-		for _, nodeID in ipairs(get(C_Traits.GetTreeNodes, treeID) or {}) do
-			local node = get(C_Traits.GetNodeInfo, id, nodeID)
+		for _, g in ipairs(read(C_Traits.GetGroupDisplayInfoByTreeID, treeID) or {}) do nameOfGroup[g.groupID] = g.displayName or "" end
+		for _, nodeID in ipairs(read(C_Traits.GetTreeNodes, treeID) or {}) do
+			local node = read(C_Traits.GetNodeInfo, id, nodeID)
 			if type(node) == "table" and node.entryIDs then
 				local rank, tree = rankOf(node), nil
 				for _, entryID in ipairs(node.entryIDs) do
-					local entry = get(C_Traits.GetEntryInfo, id, entryID)
-					local def = entry and entry.definitionID and get(C_Traits.GetDefinitionInfo, entry.definitionID)
+					local entry = read(C_Traits.GetEntryInfo, id, entryID)
+					local def = entry and entry.definitionID and read(C_Traits.GetDefinitionInfo, entry.definitionID)
 					if def and def.spellID then
 						ranks[def.spellID] = rank
 						tree = tree or anchor[def.spellID]
@@ -70,7 +78,7 @@ function Talents.Read()
 			end
 		end
 	end
-	if #nodes == 0 then return false end
+	if #nodes == 0 then return end
 	local points = { 0, 0, 0 }
 	for _, n in ipairs(nodes) do
 		local tree = n.tree
@@ -92,12 +100,7 @@ function Talents.Read()
 	for tree = 1, 3 do
 		if points[tree] > most then spec, most = tree, points[tree] end
 	end
-	local changed = spec ~= Talents.spec
-	for spell, rank in pairs(ranks) do
-		if (Talents.ranks[spell] or 0) ~= rank then changed = true end
-	end
 	Talents.points, Talents.ranks, Talents.spec = points, ranks, spec
-	return changed
 end
 
 function Talents.Has(spell) return (Talents.ranks[spell] or 0) > 0 end
@@ -107,9 +110,26 @@ function Talents.Name(tree)
 	return n and n ~= "" and n or ns.Class.trees[tree]
 end
 
+-- The player's own choice, per character: 1, 2, 3 or "auto".
+function Talents.Choice() return ns.db.specs[ns.Me()] or "auto" end
+function Talents.Choose(v) ns.db.specs[ns.Me()] = type(v) == "number" and v or nil end
+
+-- Up to 0.2.0 one choice counted for every character. It moves over only when no other character has
+-- played with the addon; else nobody knows whose it was.
+function Talents.Migrate()
+	local db, me = ns.db, ns.Me()
+	local old = db.spec
+	db.spec = nil
+	if type(old) ~= "number" then return end
+	for who in pairs(db.fights) do
+		if who ~= me then return end
+	end
+	db.specs[me] = old
+end
+
 -- The build in use: the player's own choice, else the tree with the most points, else the default.
 function Talents.Spec()
-	local want = ns.db.spec
+	local want = Talents.Choice()
 	if type(want) == "number" then return want end
 	return Talents.spec or ns.Class.default
 end

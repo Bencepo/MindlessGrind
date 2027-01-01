@@ -5,7 +5,7 @@ Mindless Grind: one-button grinding for all classes in WoW Forever (Lua 5.1). Au
 ## Layout
 
 - `Classes.lua`: per class the trees (anchor talents), buffs and one priority list per tree. New spells go here.
-- `Talents.lua`: reads the build through C_Traits; `Talents.Spec()`, `Talents.Has(spellID)`.
+- `Talents.lua`: reads the build through C_Traits; `Talents.Spec()`, `Talents.Has(spellID)`, `Talents.Choose(tree)` (kept per character). `ns.Me()`: the key for everything kept per character. `ns.read()`, `ns.issecret()`: the guarded reader for all files.
 - `Learn.lua`: notes the player's own harmful casts per kill (by hand and with the button apart) and turns them into a list (`Learn.Lines`). Local only; sharing between players needs consent (opt-in like Bonanza's Share.lua).
 - `Loop.lua`: what a press does. `Loop.Expected()`: measured length of fights (enemy health / own damage), `PAYS`: seconds a slow spell needs. `Loop.Decide()` picks the step out of combat (reads only), `Loop.FightText()` builds the fixed fight macro, `Loop.Sync()` writes the character macro, `Loop.Pressed()` counts tries so the loop never gets stuck.
 - `Kills.lua`: counts kills from three witnesses (`Loop` target died, `PARTY_KILL`, experience message); within a second the highest count of any witness wins. Streak, goals, tones (`Sounds/k01..k13.ogg`, G4 up one octave).

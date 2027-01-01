@@ -29,7 +29,7 @@ local DEFAULTS = {
 	kills = { total = 0, best = 0 },
 	receipt = true, vendor = true,
 	readySound = "none", -- played when a fight ends
-	spec = "auto",       -- or 1, 2, 3: the talent tree to play as
+	specs = {},          -- ["Name - Realm"] = 1, 2, 3: the talent tree to play as, none: automatic
 	spells = {},         -- [spellID] = false/true: the switches of spells and buffs
 	points = 3,          -- builders before the finisher (rogue, cat)
 	sneak = "off", -- "boxes": Stealth and Pick Pocket where junkboxes can drop, "always": with every pull (rogue)
@@ -70,6 +70,17 @@ local function Build()
 	buildPending = not Loop.Build()
 end
 
+-- At login, before a lockdown can begin: after a /reload in combat this is all the key has until the
+-- fight ends. The macro keeps its text, the spells may not be loaded yet.
+local function FirstArm()
+	if InCombatLockdown() then return end
+	if Loop.FindMacro() then
+		button:SetAttribute("macro1", Loop.fight.index)
+	else
+		button:SetAttribute("macrotext1", Loop.fight.text)
+	end
+end
+
 local function PreClick(_, mouse)
 	if mouse ~= "LeftButton" then return end
 	ns.Learn.Pressed()
@@ -84,20 +95,11 @@ end
 -- The macro on the action bar
 ---------------------------------------------------------------------------
 
-local BARS = { { 1, "ACTIONBUTTON" }, { 25, "MULTIACTIONBAR3BUTTON" }, { 37, "MULTIACTIONBAR4BUTTON" }, { 49, "MULTIACTIONBAR2BUTTON" },
+local BARS = { { 25, "MULTIACTIONBAR3BUTTON" }, { 37, "MULTIACTIONBAR4BUTTON" }, { 49, "MULTIACTIONBAR2BUTTON" },
 	{ 61, "MULTIACTIONBAR1BUTTON" }, { 145, "MULTIACTIONBAR5BUTTON" }, { 157, "MULTIACTIONBAR6BUTTON" }, { 169, "MULTIACTIONBAR7BUTTON" } }
 local onBar, barKey -- the macro is on a bar; the key of that slot
 local inReach -- it is on a bar shown now: forms and Stealth swap the main bar
 local scanned = false
-
-local actionText = C_ActionBar and C_ActionBar.GetActionText or GetActionText
-
-local function IsOurs(slot)
-	local ok, kind = pcall(GetActionInfo, slot)
-	if not ok or kind ~= "macro" then return false end
-	local ok2, text = pcall(actionText, slot)
-	return ok2 and text == "Mindless"
-end
 
 -- The action slots of the main bar now: its page, or the one of a form or Stealth.
 local function MainBar()
@@ -111,14 +113,14 @@ local function ScanBars()
 	if not Loop.FindMacro() then return end -- a slot can keep the name of a deleted macro
 	local main, other = MainBar(), nil
 	for slot = 1, 180 do
-		if IsOurs(slot) then
+		if Loop.IsOurs(slot) then
 			onBar = true
 			if slot >= main and slot < main + 12 then
 				inReach = true
 				barKey = barKey or GetBindingKey("ACTIONBUTTON" .. (slot - main + 1))
 			else
-				for i, b in ipairs(BARS) do
-					if i > 1 and slot >= b[1] and slot < b[1] + 12 then
+				for _, b in ipairs(BARS) do
+					if slot >= b[1] and slot < b[1] + 12 then
 						inReach = true
 						barKey = barKey or GetBindingKey(b[2] .. (slot - b[1] + 1))
 					end
@@ -141,12 +143,15 @@ end
 
 local function TakeMacro()
 	if InCombatLockdown() then print(PREFIX .. L["Not in combat."]) return end
-	Loop.Build()
-	if Loop.fight.index then
+	local told = Loop.fight.told
+	Loop.Build() -- says it itself the first time
+	if not Loop.fight.index and not Loop.ready then
+		print(PREFIX .. L["Your macros are still loading. Try again in a moment."])
+	elseif Loop.fight.index then
 		PickupMacro(Loop.fight.index)
 		print(PREFIX .. L["The macro is on your cursor: drop it on your action bar."])
-	else
-		print(PREFIX .. L["All character macro slots are taken. Delete one (/macro), then Mindless Grind can make its macro for your action bar."])
+	elseif told then
+		print(PREFIX .. Loop.FULL)
 	end
 end
 
@@ -166,7 +171,11 @@ end
 local errandDirty, errands = true, {}
 
 local function Errands()
-	if not db.vendor then errands = {} errandDirty = true return errands end
+	if not db.vendor then
+		if errands[1] then errands = {} end
+		errandDirty = true
+		return errands
+	end
 	if not errandDirty or InCombatLockdown() then return errands end
 	errandDirty, errands = false, {}
 	local free, slots = 0, 0
@@ -202,12 +211,11 @@ local function KeyText()
 end
 
 local function FightIcon()
-	local id
-	if Loop.fight.index then
-		local ok, v = pcall(GetMacroSpell, Loop.fight.index)
-		if ok and not (issecretvalue and issecretvalue(v)) then id = v end
-	end
-	return id or Loop.main
+	return Loop.fight.index and ns.read(GetMacroSpell, Loop.fight.index) or Loop.main
+end
+
+local function RefreshSettings()
+	if settingsWin and settingsWin:IsShown() then settingsWin:Refresh() end
 end
 
 -- The loop's clock, also while the symbol is hidden: the macro follows the step.
@@ -234,11 +242,16 @@ local function Tick(_, elapsed)
 	end
 	if ns.Learn.changed then
 		ns.Learn.changed = false
-		if settingsWin and settingsWin:IsShown() then settingsWin:Refresh() end -- counts while you watch
+		RefreshSettings() -- counts while you watch
 	end
 end
 
 local ToggleSettings
+
+local function SetHidden(hidden)
+	db.hidden = hidden
+	if not hidden then Symbol.Touch() end
+end
 
 local function Tip(owner, title, ...)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
@@ -253,12 +266,12 @@ local function SetSneak(mode)
 	db.sneak = mode
 	if mode ~= "off" then db.sneakOn = mode end
 	Build()
-	if settingsWin and settingsWin:IsShown() then settingsWin:Refresh() end
+	RefreshSettings()
 end
 
 -- A click on the symbol or /mindless stealth: off, or back to what was on before.
 local function ToggleSneak()
-	if ns.class ~= "ROGUE" then return end
+	if not ns.Class.pocket then return end
 	SetSneak(db.sneak == "off" and (db.sneakOn or "boxes") or "off")
 	Symbol.Note(db.sneak == "off" and L["Stealth off"] or db.sneak == "boxes" and L["Stealth on: junkboxes"] or L["Stealth on: every pull"])
 end
@@ -293,7 +306,7 @@ local function Create()
 				lines[#lines + 1] = L["Click: the macro for your action bar"]
 			else
 				lines[#lines + 1] = L["Press again and again: each press does the next step."]
-				if ns.class == "ROGUE" then lines[#lines + 1] = L["Click: Stealth on or off"] end
+				if ns.Class.pocket then lines[#lines + 1] = L["Click: Stealth on or off"] end
 			end
 			lines[#lines + 1] = L["Right-click: settings and key"]
 			for _, e in ipairs(errands) do lines[#lines + 1] = e end
@@ -367,20 +380,26 @@ local function Bool(key, after)
 	return function() return db[key] end, function(v) db[key] = v and true or false after() end
 end
 
-local function LoopChanged() Build() end
-
--- Switches for a list of spells, two columns. Returns the height used.
+-- Switches for a list of spells, two columns.
 local function SpellSwitches(sec, y, ids, x1, x2, after, packs)
 	for i, id in ipairs(ids) do
 		sec:Check(i % 2 == 1 and x1 or x2, y - math.floor((i - 1) / 2) * 24, Loop.Name(id) or ("Spell " .. id),
 			packs and packs[id] and L["Used when your fights usually have several enemies at once."] or Loop.Known(id) and L["In your loop."] or L["Not learned yet, used as soon as you learn it."],
 			function() return Loop.On(id) end, function(v) db.spells[id] = v and true or false after() end)
 	end
-	return math.ceil(#ids / 2) * 24
 end
 
-local builtFor, builtMacros -- the build and the macros the settings window shows
+local builtFor -- what the settings window shows, see Sign
 local ShowSettings
+
+-- The build, its spells (learned or not) and the macros: when it changes, the window is out of date.
+local function Sign()
+	local s = { ns.Talents.Spec(), Macros and Macros.Sign() or "" }
+	local function add(id) s[#s + 1] = id .. (Loop.Known(id) and "+" or "-") end
+	for _, e in ipairs(ns.Class.prep) do add(Loop.PrepKey(e)) end
+	for _, id in ipairs((Loop.Switches())) do add(id) end
+	return table.concat(s, " ")
+end
 
 -- The helpful macros of the class: icon, name, one line, and a button that hands it over.
 local function MacroPage(w)
@@ -427,11 +446,10 @@ local function MacroPage(w)
 		end
 		count:SetText(L["Character macros in use: %d"]:format(Macros.Count()))
 	end)
-	return Macros.Sign()
 end
 
 local function BuildSettings()
-	builtFor = ns.Talents.Spec()
+	builtFor = Sign()
 	settingsWin = UI:CreateWindow({ solid = true, name = "MindlessGrindSettingsFrame", title = "Mindless Grind", addon = ADDON,
 		subtitle = VERSION, width = 440, height = 400, theme = Theme(), accent = Theme().accent,
 		db = db, posKey = "settingsPoint", bugUrl = BUG_URL, tabs = true, site = SITE })
@@ -463,40 +481,38 @@ local function BuildSettings()
 	end
 
 	-- the build, and what goes with it
-	local rows = {}
 	local isRogue, isDruid = ns.class == "ROGUE", ns.class == "DRUID"
-	if isDruid then rows[1] = "form" elseif c.pets then rows[1] = "pets" elseif isRogue then rows[1] = "opener" end
 	sec = pages.setup:Section("build", L["Your build"], 56, "layers")
 	sec:Dropdown(X1, -6, L["Play as"], 180, function()
 		local t = ns.Talents
 		local list = { { "auto", L["Automatic (%s)"]:format(t.Name(t.spec or c.default)) } }
 		for i = 1, 3 do list[i + 1] = { i, t.Name(i) } end
 		return list
-	end, function() return db.spec end, function(v) db.spec = v LoopChanged() ShowSettings() end,
+	end, ns.Talents.Choice, function(v) ns.Talents.Choose(v) Build() ShowSettings() end,
 		L["Automatic reads your talents and follows every change: the tree with the most points decides, single talents add their spells."])
-	if rows[1] == "form" then
+	if isDruid then
 		sec:Dropdown(X2, -6, L["Feral fights as"], 170, { { "cat", L["Cat"] }, { "bear", L["Bear"] } }, function() return db.form end,
-			function(v) db.form = v LoopChanged() ShowSettings() end, L["Before you learn Cat Form it is the bear, before Bear Form your spells."])
-	elseif rows[1] == "pets" then
+			function(v) db.form = v Build() ShowSettings() end, L["Before you learn Cat Form it is the bear, before Bear Form your spells."])
+	elseif c.pets then
 		sec:Dropdown(X2, -6, L["Demon"], 170, function()
 			local list = { { "auto", L["Automatic"] } }
 			for _, id in ipairs(c.pets) do if Loop.Known(id) then list[#list + 1] = { id, Loop.Name(id) } end end
 			return list
-		end, function() return db.petSpell end, function(v) db.petSpell = v LoopChanged() end,
+		end, function() return db.petSpell end, function(v) db.petSpell = v Build() end,
 			L["Automatic: Voidwalker, without a Soul Shard the Imp."])
-	elseif rows[1] == "opener" then
+	elseif isRogue then
 		sec:Dropdown(X2, -6, L["Opener"], 170, function()
 			local list = { { "auto", L["Automatic"] } }
 			for _, id in ipairs(c.openers) do list[#list + 1] = { id, Loop.Name(id) or tostring(id) } end
 			return list
-		end, function() return db.opener end, function(v) db.opener = v LoopChanged() end,
+		end, function() return db.opener end, function(v) db.opener = v Build() end,
 			L["Automatic: Ambush with a dagger, else Cheap Shot, else Garrote."])
 	end
 
 	-- before the fight: buffs, pet, stealth
 	local ids = {}
 	for _, e in ipairs(c.prep) do
-		if not (e.build and e.build ~= builtFor) then ids[#ids + 1] = Loop.PrepKey(e) end
+		if Loop.Fits(e) then ids[#ids + 1] = Loop.PrepKey(e) end
 	end
 	local extra = {}
 	if c.pet then extra[#extra + 1] = { L["Call and send the pet"], L["Calls your pet and sends it at your target with every pull."], "pet" } end
@@ -510,10 +526,10 @@ local function BuildSettings()
 	local n = #ids + #extra
 	if n > 0 then
 		sec = pages.setup:Section("before", L["Before the fight"], 10 + math.ceil(n / 2) * 24, "users")
-		SpellSwitches(sec, -8, ids, X1, X2, LoopChanged)
+		SpellSwitches(sec, -8, ids, X1, X2, Build)
 		for i, x in ipairs(extra) do
 			local k = #ids + i
-			sec:Check(k % 2 == 1 and X1 or X2, -8 - math.floor((k - 1) / 2) * 24, x[1], x[2], Bool(x[3], LoopChanged))
+			sec:Check(k % 2 == 1 and X1 or X2, -8 - math.floor((k - 1) / 2) * 24, x[1], x[2], Bool(x[3], Build))
 		end
 	end
 
@@ -521,7 +537,7 @@ local function BuildSettings()
 	local packs
 	ids, packs = Loop.Switches()
 	sec = pages.fight:Section("spells", L["Spells of your build"], 10 + math.ceil(#ids / 2) * 24, "sword")
-	SpellSwitches(sec, -8, ids, X1, X2, LoopChanged, packs)
+	SpellSwitches(sec, -8, ids, X1, X2, Build, packs)
 	local caster = false
 	local combo = false
 	for _, e in ipairs(Loop.Lines()) do
@@ -530,7 +546,7 @@ local function BuildSettings()
 	sec = pages.fight:Section("length", L["Your fights"], 54, "hourglass")
 	sec:Check(X1, -8, L["Skip slow spells in short fights"],
 		L["Damage over time and Hunter's Mark only when your enemies live long enough. Addons cannot read their health, so Mindless Grind measures how long they take to die: their health divided by your damage."],
-		Bool("smart", LoopChanged))
+		Bool("smart", Build))
 	local len = sec:Text(X1, -34, "", 388)
 	w:OnRefresh(function()
 		len:SetText(L["Your fights last about %d seconds, with %.1f enemies at once."]:format(Loop.Expected("normal"), Loop.Pack()))
@@ -538,7 +554,7 @@ local function BuildSettings()
 	sec = pages.fight:Section("learn", L["Learns from you"], 54, "book")
 	sec:Check(X1, -8, L["Play the way I do"],
 		L["Fight by hand for a while: Mindless Grind notes which attacks you use, how often and in which order, and makes your own list from it. Needs %d fights by hand in this build. Stays on your computer."]:format(ns.Learn.MIN),
-		Bool("learned", function() LoopChanged() ShowSettings(true) end))
+		Bool("learned", function() Build() ShowSettings(true) end))
 	local learned = sec:Text(X1, -34, "", 388)
 	w:OnRefresh(function()
 		local own, ownTime, loop, loopTime = ns.Learn.Stats()
@@ -553,22 +569,22 @@ local function BuildSettings()
 	if caster or combo then
 		sec = pages.fight:Section("more", L["Details"], isRogue and 56 or 46, "sliders")
 		if caster then
-			sec:Check(X1, -12, L["Wand"], L["Shoots with your wand when nothing else can be cast, for example without mana."], Bool("wand", LoopChanged))
+			sec:Check(X1, -12, L["Wand"], L["Shoots with your wand when nothing else can be cast, for example without mana."], Bool("wand", Build))
 		end
 		if combo then
 			sec:Slider(X1, -8, L["Finisher after"], 1, 5, 1, function() return db.points end,
-				function(v) db.points = v LoopChanged() end, L["Combo points before the finisher. Fewer for mobs that die fast."], 120)
+				function(v) db.points = v Build() end, L["Combo points before the finisher. Fewer for mobs that die fast."], 120)
 		end
 		if isRogue then
 			sec:Dropdown(X2, -6, L["Combo points with"], 170, { { "auto", L["Automatic"] }, { "sinister", Loop.Name(1752) or "Sinister Strike" },
-				{ "backstab", Loop.Name(53) or "Backstab" } }, function() return db.builder end, function(v) db.builder = v LoopChanged() end,
+				{ "backstab", Loop.Name(53) or "Backstab" } }, function() return db.builder end, function(v) db.builder = v Build() end,
 				L["Automatic: Mutilate with two daggers, Hemorrhage if you have it, else Sinister Strike."])
 		end
 	end
 
 	if Macros then
 		w:Tab("macros")
-		builtMacros = MacroPage(w)
+		MacroPage(w)
 	end
 
 	w:Tab("fun")
@@ -581,7 +597,7 @@ local function BuildSettings()
 	sec:Dropdown(120, -58, L["With every kill"], 200, function() return UI:SoundChoices({ { "scale", L["Rising tones"] } }) end,
 		function() return db.killSound end, function(v)
 			db.killSound = v
-			UI:PlaySound(v == "scale" and "file:Interface\\AddOns\\MindlessGrind\\Sounds\\k01.ogg" or v)
+			Kills.Sound(1)
 		end, L["Rising tones: a half step higher with every kill of a streak, one octave at most. Or a game sound, or your own ones from SharedMedia."])
 	sec = w:Section("extras", L["Little things"], 82, "sparkle")
 	sec:Check(X1, -8, L["Spinning eyes"], L["At 10, 25, 50 and 100 kills in a row the skull looks up."], Bool("eyes", none))
@@ -639,7 +655,7 @@ local function BuildSettings()
 	w:Tab("look")
 	sec = w:Section("symbol", L["Symbol"], 112, "circle")
 	sec:Check(X1, -8, L["Show the symbol"], L["It comes when you press and fades when you stop. Hidden, your key keeps working."],
-		function() return not db.hidden end, function(v) db.hidden = not v end)
+		function() return not db.hidden end, function(v) SetHidden(not v) end)
 	sec:Check(X2, -8, L["Lock position"], L["The game's Edit Mode always moves it."], Bool("locked", none))
 	sec:Check(X1, -32, L["Hide when the macro is on my bar"], L["Streaks and goals are part of the symbol and hide with it."], Bool("hideOnBar", none))
 	for i, o in ipairs({ Symbol.SizeSlider, Symbol.AlphaSlider }) do
@@ -663,9 +679,9 @@ local function BuildSettings()
 	w:Footer()
 end
 
--- A window for the build played now: after a change of the build it is made again.
-local function OpenSettings(again)
-	if settingsWin and (again == true or builtFor ~= ns.Talents.Spec() or Macros and builtMacros ~= Macros.Sign()) then
+-- A window for the build played now: after a change (see Sign) it is made again.
+ShowSettings = function(again)
+	if settingsWin and (again or builtFor ~= Sign()) then
 		settingsWin:Hide()
 		settingsWin = nil
 	end
@@ -676,11 +692,10 @@ local function OpenSettings(again)
 		w:Refresh()
 	end
 end
-ShowSettings = OpenSettings
 
 ToggleSettings = function()
 	if not button then return end
-	if settingsWin and settingsWin:IsShown() then settingsWin:Hide() else OpenSettings() end
+	if settingsWin and settingsWin:IsShown() then settingsWin:Hide() else ShowSettings() end
 end
 
 function MindlessGrind_OnCompartmentClick() ToggleSettings() end
@@ -691,8 +706,7 @@ SlashCmdList.MINDLESSGRIND = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if UI then UI:Trail(ADDON, "/mindless " .. msg) end
 	if button and (msg == "symbol" or msg == "show" or msg == "hide") then
-		if msg == "symbol" then db.hidden = not db.hidden else db.hidden = msg == "hide" end
-		if not db.hidden then Symbol.Touch() end
+		if msg == "symbol" then SetHidden(not db.hidden) else SetHidden(msg == "hide") end
 	elseif button and msg == "macro" then
 		TakeMacro()
 	elseif button and Macros and msg == "macros" then
@@ -726,7 +740,7 @@ local function RegisterMinimap()
 	LDBIcon:Register(ADDON, LDB:NewDataObject(ADDON, { type = "launcher", text = "Mindless Grind",
 		icon = "Interface\\AddOns\\MindlessGrind\\Icons\\minimap",
 		OnClick = function(_, b)
-			if b == "RightButton" then db.hidden = not db.hidden else ToggleSettings() end
+			if b == "RightButton" then SetHidden(not db.hidden) else ToggleSettings() end
 		end,
 		OnTooltipShow = function(tt)
 			tt:AddLine("Mindless Grind")
@@ -752,14 +766,14 @@ local function RebuildSoon(delay)
 	end)
 end
 
-local scanQueued, started = false, false
+local scanQueued = false
 local function ScanSoon(delay)
 	if scanQueued then return end
 	scanQueued = true
 	C_Timer.After(delay or 0.5, function()
 		scanQueued = false
 		-- deleted: make it again, as soon as the macro window is closed and the fight is over
-		if started and not Loop.FindMacro() then
+		if Loop.ready and not Loop.FindMacro() then
 			if InCombatLockdown() then
 				buildPending = true
 			elseif MacroFrame and MacroFrame:IsShown() then
@@ -769,7 +783,7 @@ local function ScanSoon(delay)
 			end
 		end
 		ScanBars()
-		if settingsWin and settingsWin:IsShown() then settingsWin:Refresh() end
+		RefreshSettings()
 	end)
 end
 
@@ -791,18 +805,20 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		ns.UI = UI
 		ns.Class = ns.Classes[ns.class]
 		if not ns.Class then return end
+		ns.Talents.Migrate()
 		ns.Talents.Read()
-		Loop.FightText()
+		Loop.fight.text = Loop.FightText()
 		Create()
+		FirstArm()
 		Kills.Start()
 		pcall(RegisterMinimap)
 		pcall(function()
 			UI:Register(ADDON, { sv = db, theme = Theme, bugUrl = BUG_URL, site = SITE, whatsNew = ns.WhatsNew,
-				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, fights = true, learn = true, kills = true, macros = true } } })
+				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, specs = true, fights = true, learn = true, kills = true, macros = true } } })
 		end)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
 			"SPELLS_CHANGED", "UPDATE_MACROS", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_STEALTH", "UI_ERROR_MESSAGE",
-			"UPDATE_BONUS_ACTIONBAR", "ACTIONBAR_PAGE_CHANGED", "UPDATE_SHAPESHIFT_FORM", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY", "UNIT_INVENTORY_CHANGED" }) do
+			"UPDATE_BONUS_ACTIONBAR", "ACTIONBAR_PAGE_CHANGED", "UPDATE_SHAPESHIFT_FORM", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY" }) do
 			self:RegisterEvent(e)
 		end
 		-- a talent, a level or a weapon can change the build; not every client knows every event
@@ -813,14 +829,15 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 		self:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
 		self:RegisterUnitEvent("UNIT_PET", "player")
+		self:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
 		-- after the game used an action slot: was it our macro?
-		local function used(slot) if type(slot) == "number" and IsOurs(slot) then MacroPressed() end end
+		local function used(slot) if type(slot) == "number" and Loop.IsOurs(slot) then MacroPressed() end end
 		if UseAction then hooksecurefunc("UseAction", used) end
 		if C_ActionBar and C_ActionBar.UseAction then hooksecurefunc(C_ActionBar, "UseAction", used) end
 		self:SetScript("OnUpdate", Tick)
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		-- the last moment before the lockdown: from here on the button runs the fight macro
-		Loop.Sync(nil)
+		Loop.Sync(nil, true)
 		Arm(nil)
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if buildPending then Build() ScanSoon() end
@@ -834,7 +851,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		Loop.Cast(arg3)
 		Soon()
 	elseif event == "UNIT_SPELLCAST_FAILED" then
-		if shown.id and not (issecretvalue and issecretvalue(arg3)) and arg3 and Loop.Name(arg3) == Loop.Name(shown.id) and not InCombatLockdown() then
+		if shown.id and not ns.issecret(arg3) and arg3 and Loop.Name(arg3) == Loop.Name(shown.id) and not InCombatLockdown() then
 			-- can be the player's own key as well: says nothing about who plays this fight
 			Loop.Pressed(shown.step, shown.id, shown.key)
 		end
@@ -847,9 +864,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		ScanSoon()
 	elseif event == "UPDATE_BONUS_ACTIONBAR" or event == "ACTIONBAR_PAGE_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM" then
 		ScanSoon(0.1)
-	elseif event == "BAG_UPDATE_DELAYED" then
-		errandDirty = true
-	elseif event == "UPDATE_INVENTORY_DURABILITY" or event == "UNIT_INVENTORY_CHANGED" then
+	elseif event == "BAG_UPDATE_DELAYED" or event == "UPDATE_INVENTORY_DURABILITY" or event == "UNIT_INVENTORY_CHANGED" then
 		errandDirty = true
 	elseif event == "UPDATE_MACROS" then
 		Loop.FindMacro() -- also fires for our own edits: nothing more to do
@@ -860,7 +875,8 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		RebuildSoon(1)
 	else
 		-- the macros come from the server a moment after the login: too early would make a second one
+		C_Timer.After(3, function() Loop.ready = true end)
 		RebuildSoon(3)
-		C_Timer.After(3.5, function() started = true ScanSoon() end)
+		C_Timer.After(3.5, function() ScanSoon() end)
 	end
 end)

@@ -9,7 +9,7 @@ local _, ns = ...
 local ipairs, pcall, type = ipairs, pcall, type
 local GetTime, InCombatLockdown = GetTime, InCombatLockdown
 local L = ns.L
-local issecret = issecretvalue or function() return false end
+local issecret = ns.issecret
 
 local Kills = { streak = 0, left = 0, by = { target = 0, party = 0, xp = 0 }, counted = 0 }
 ns.Kills = Kills
@@ -26,6 +26,7 @@ local STEPS = { [100] = true, [50] = true, [25] = true, [10] = true, [5] = true,
 
 local moment, momentAt = {}, -10
 local momentKills = 0
+local unpaid = 0 -- kills of this moment whose experience is not matched yet
 local gained, gainedAt = 0, -10 -- experience that came in just now
 local xpPer, xpWas, lastStep -- experience per kill (average), experience before, the last number announced
 
@@ -149,14 +150,14 @@ local function toLevel()
 	if GetMaxPlayerLevel and UnitLevel("player") >= GetMaxPlayerLevel() then return nil end
 	local now, all = UnitXP("player"), UnitXPMax("player")
 	if issecret(now) or issecret(all) or not all or all <= 0 then return nil end
-	return math.ceil((all - now) / xpPer)
+	return math.ceil((all - now) / xpPer - 0.01) -- the average can be a hair below a whole number
 end
 
 -- The experience can come in before or after the word of the kill, so it is matched a moment later.
 local function learnXP()
 	if gained <= 0 or GetTime() - gainedAt > MOMENT then return end
-	local one = gained / math.max(momentKills, 1)
-	gained = 0
+	local one = gained / math.max(unpaid, 1)
+	gained, unpaid = 0, 0
 	xpPer = xpPer and xpPer * 0.7 + one * 0.3 or one
 end
 
@@ -173,9 +174,15 @@ local function goal()
 	end
 end
 
+-- The player's pick for the n-th kill in a row.
+function Kills.Sound(n)
+	local pick = ns.db.killSound
+	ns.UI:PlaySound(pick == "scale" and "file:" .. SOUNDS:format(math.min(n, 13)) or pick)
+end
+
 local function count()
 	local db, all = ns.db, store()
-	Kills.counted = Kills.counted + 1
+	Kills.counted, unpaid = Kills.counted + 1, unpaid + 1
 	all.total = all.total + 1
 	if Kills.streak == 0 then Kills.bestBefore = all.best end
 	Kills.streak, Kills.left = Kills.streak + 1, db.streakTime
@@ -184,23 +191,16 @@ local function count()
 	local rank = Kills.Rank(all.total)
 	local risen = rank > Kills.Rank(all.total - 1) and L["New rank: %s"]:format(Kills.RANKS[rank][2])
 	if risen then print(ns.PREFIX .. risen) end
-	if db.killSound == "scale" then
-		ns.UI:PlaySound("file:" .. SOUNDS:format(math.min(Kills.streak, 13)))
-	else
-		ns.UI:PlaySound(db.killSound)
-	end
+	Kills.Sound(Kills.streak)
 	local Symbol = ns.Symbol
-	if db.eyes and QUIPS[Kills.streak] then Symbol.Spin() end
+	local quip = db.eyes and QUIPS[Kills.streak]
+	if quip then Symbol.Spin() end
 	if db.streaks then Symbol.Streak(Kills.streak, db.streakTime) end
-	if risen then
-		Symbol.Note(risen)
-	elseif db.eyes and QUIPS[Kills.streak] then
-		Symbol.Note(QUIPS[Kills.streak])
-	end
-	local quiet = risen or db.eyes and QUIPS[Kills.streak]
+	local said = risen or quip
+	if said then Symbol.Note(said) end
 	C_Timer.After(0.3, function()
 		learnXP()
-		local text = db.goals and not quiet and goal()
+		local text = db.goals and not said and goal()
 		if text then Symbol.Note(text) end
 	end)
 end
@@ -211,13 +211,13 @@ function Kills.Test()
 	Symbol.Streak(10, db.streakTime)
 	Symbol.Spin()
 	Symbol.Note(QUIPS[10])
-	ns.UI:PlaySound(db.killSound == "scale" and "file:" .. SOUNDS:format(10) or db.killSound)
-	C_Timer.After(6, function() Symbol.Streak(Kills.streak, db.streakTime) end)
+	Kills.Sound(10)
+	C_Timer.After(6, function() Symbol.Streak(db.streaks and Kills.streak or 0, db.streakTime, Kills.left) end)
 end
 
 function Kills.Report(who)
 	local now = GetTime()
-	if now - momentAt > MOMENT then moment, momentKills = {}, 0 end
+	if now - momentAt > MOMENT then moment, momentKills, unpaid = {}, 0, 0 end
 	momentAt = now
 	Kills.by[who] = Kills.by[who] + 1
 	moment[who] = (moment[who] or 0) + 1
@@ -233,9 +233,9 @@ function Kills.Tick()
 	local now = GetTime()
 	local passed = now - (tickAt or now)
 	tickAt = now
-	if not InCombatLockdown() then closeSession() end
-	if Kills.streak == 0 then return end
 	local fighting = InCombatLockdown()
+	if not fighting then closeSession() end
+	if Kills.streak == 0 then return end
 	if not fighting then Kills.left = Kills.left - passed end
 	if Kills.left <= 0 then
 		Kills.streak = 0

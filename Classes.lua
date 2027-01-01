@@ -6,12 +6,15 @@
 -- what is not learned or switched off is left out. Kinds of lines:
 --   target, stop (never cut a channel), attack, pet, auto (Auto Shot), wand
 --   { "open", id }      only as the pull, out of combat (far = true: not when the target is close already)
---   { "aoe", id, n }    when about n enemies or more fight you at once (Loop.Pack)
+--   { "aoe", id, pack = n }  when about n enemies or more fight you at once (Loop.Pack)
 --   { "cast", id }      whenever it is ready
 --   { "once", id, ... } once per target, in this order
 --   { "combo", first = { ids }, builder = fn, finisher = fn }  builders, then the finisher
+--                       (lead = true: first needs a combo point, double = id: this builder gives two)
 -- Fields: unless = { ids } (left out when one of them is known), talent = id (only with the talent),
 -- when = fn, keep = true (the last to go when the macro gets longer than 255 characters).
+-- Per class also off = { [id] = true }: off until the player switches them on, they pull more mobs, cost
+-- much mana or need longer fights; openerNeeds = { [id] = fn }: when an opener can be used.
 -- Priorities follow the Wowhead leveling guides for WoW Forever (Dec 2026), without the steps that need
 -- health, rage, energy or buffs in combat: the game does not let addons read those.
 -- Heals, Mend Pet and shields are left out on purpose: they stay the player's own (Ben, Dec 2026).
@@ -38,11 +41,11 @@ C.WARRIOR = {
 	prep = { { 6673 } }, -- Battle Shout: with the rage left from the last fight
 	builds = {
 		{ "target", "attack", { "open", 100 }, { "cast", 402927 }, { "cast", 5308 }, { "cast", 1310222 }, { "cast", 12294 }, { "cast", 7384 },
-			{ "aoe", 12292, 2 }, { "aoe", 6343, 2 }, { "aoe", 1680, 2 }, { "aoe", 845, 2 }, { "once", 772 },
+			{ "aoe", 12292, pack = 2 }, { "aoe", 6343, pack = 2 }, { "aoe", 1680, pack = 2 }, { "aoe", 845, pack = 2 }, { "once", 772 },
 			{ "cast", 1240193, talent = 12862 }, { "cast", 78, unless = { 12294, 1310222 }, keep = true } },
 		{ "target", "attack", { "open", 100 }, { "cast", 1329555 }, { "cast", 23881 }, { "cast", 402927 }, { "cast", 7384 }, { "cast", 5308 },
-			{ "cast", 1680 }, { "aoe", 845, 2 }, { "once", 772 }, { "cast", 78, unless = { 23881, 1329555 }, keep = true } },
-		{ "target", "attack", { "open", 100 }, { "cast", 402927 }, { "cast", 6572 }, { "cast", 23922 }, { "cast", 2565 }, { "aoe", 845, 2 }, { "once", 772 },
+			{ "cast", 1680 }, { "aoe", 845, pack = 2 }, { "once", 772 }, { "cast", 78, unless = { 23881, 1329555 }, keep = true } },
+		{ "target", "attack", { "open", 100 }, { "cast", 402927 }, { "cast", 6572 }, { "cast", 23922 }, { "cast", 2565 }, { "aoe", 845, pack = 2 }, { "once", 772 },
 			{ "cast", 6343 }, { "cast", 7386 }, { "cast", 78, unless = { 7386 }, keep = true } },
 	},
 }
@@ -61,18 +64,18 @@ C.PALADIN = {
 		{ pick = seal, key = 20154, group = { 20375, 20154, 21084, 21082, 20164, 20165, 20166, 1311649 } },
 	},
 	builds = {
-		{ "target", "attack", { "cast", 24275 }, { "cast", 20473 }, { "cast", 20271 }, { "cast", 679 }, { "cast", 879 }, { "aoe", 26573, 2 }, { "once", pick = seal, key = 20154 } },
-		{ "target", "attack", { "cast", 20271 }, { "cast", 20925 }, { "cast", 679 }, { "cast", 24275 }, { "aoe", 26573, 2 }, { "cast", 879 }, { "once", pick = seal, key = 20154 } },
-		{ "target", "attack", { "cast", 24275 }, { "cast", 20271 }, { "cast", 679 }, { "cast", 879 }, { "aoe", 26573, 2 }, { "once", pick = seal, key = 20154 } },
+		{ "target", "attack", { "cast", 24275 }, { "cast", 20473 }, { "cast", 20271 }, { "cast", 679 }, { "cast", 879 }, { "aoe", 26573, pack = 2 }, { "once", pick = seal, key = 20154 } },
+		{ "target", "attack", { "cast", 20271 }, { "cast", 20925 }, { "cast", 679 }, { "cast", 24275 }, { "aoe", 26573, pack = 2 }, { "cast", 879 }, { "once", pick = seal, key = 20154 } },
+		{ "target", "attack", { "cast", 24275 }, { "cast", 20271 }, { "cast", 679 }, { "cast", 879 }, { "aoe", 26573, pack = 2 }, { "once", pick = seal, key = 20154 } },
 	},
 }
 
 ---------------------------------------------------------------------------
 local RANGED = { "target", "pet", "auto", { "once", 1130, 1978 },
 	-- up close first: at range the game skips them, up close it skips the shots
-	{ "cast", 1495 }, { "cast", 2973 }, { "aoe", 2643, 2 }, { "cast", 1293527 }, { "cast", 3044 }, { "cast", 19434 } }
+	{ "cast", 1495 }, { "cast", 2973 }, { "aoe", 2643, pack = 2 }, { "cast", 1293527 }, { "cast", 3044 }, { "cast", 19434 } }
 C.HUNTER = {
-	trees = { "Beast Mastery", "Marksmanship", "Survival" }, default = 1, pet = { 883 }, revive = 982, loneWolf = 415370,
+	trees = { "Beast Mastery", "Marksmanship", "Survival" }, default = 1, pet = { 883 }, revive = 982, loneWolf = 415370, off = { [19306] = true },
 	anchors = { { 19552, 19583, 19577, 19574, 1293241 }, { 19498, 19407, 19416, 19461, 19503 }, { 24293, 19295, 19263, 19306, 1317257 } },
 	prep = { { 13165, group = { 13163, 13165, 13161, 5118, 13159, 20043 } } },
 	builds = {
@@ -96,29 +99,30 @@ local function rogueBuilder()
 	if known(16511) then return 16511 end
 	return 1752
 end
-local ROGUE = { "target", "attack", { "cast", 14251 }, { "aoe", 13877, 2 }, { "combo", first = { 5171 }, builder = rogueBuilder, finisher = function() return 2098 end },
+local ROGUE = { "target", "attack", { "cast", 14251 }, { "aoe", 13877, pack = 2 }, { "combo", first = { 5171 }, lead = true, double = 1310706, builder = rogueBuilder, finisher = function() return 2098 end },
 	{ "cast", 1329283 }, { "cast", 1752, keep = true } }
 C.ROGUE = {
-	trees = { "Assassination", "Combat", "Subtlety" }, default = 2, stealth = 1784, pocket = 921,
+	trees = { "Assassination", "Combat", "Subtlety" }, default = 2, stealth = 1784, pocket = 921, off = { [5171] = true },
 	anchors = { { 13741, 14144, 14138, 14128, 14177 }, { 13732, 13712, 14251, 13877, 13750 }, { 13983, 13958, 14185, 16511, 1316709 } },
-	openers = { 8676, 1833, 703 }, -- Ambush needs a dagger
+	openers = { 8676, 1833, 703 }, openerNeeds = { [8676] = function() return dagger(16) end },
 	builders = { 1752, 53, 16511, 1310706 }, prep = {},
 	builds = { ROGUE, ROGUE, ROGUE },
 }
 
 ---------------------------------------------------------------------------
+local HOLY = { "stop", "target", { "open", 14914 }, { "once", 589 }, { "cast", 8092 }, { "cast", 585 }, "wand" }
 C.PRIEST = {
 	trees = { "Discipline", "Holy", "Shadow" }, default = 3,
 	anchors = { { 14524, 14523, 14531, 14751, 10060 }, { 14913, 14908, 14889, 20711, 14901 }, { 15260, 15270, 15407, 15487, 15473 } },
 	prep = { { 1243, group = { 1243, 21562 } }, { 588 }, { 15473, build = 3 } },
 	builds = {
-		{ "stop", "target", { "open", 14914 }, { "once", 589 }, { "cast", 8092 }, { "cast", 585 }, "wand" },
-		{ "stop", "target", { "open", 14914 }, { "once", 589 }, { "cast", 8092 }, { "cast", 585 }, "wand" },
+		HOLY, HOLY,
 		{ "stop", "target", { "open", 8092 }, { "once", 589, 2944 }, { "cast", 8092 }, { "cast", 15407 }, { "cast", 585, unless = { 15407 } }, "wand" },
 	},
 }
 
 ---------------------------------------------------------------------------
+local CASTING = { "target", { "once", 8050 }, { "aoe", 421, pack = 2 }, { "cast", 403 } }
 C.SHAMAN = {
 	trees = { "Elemental", "Enhancement", "Restoration" }, default = 2,
 	anchors = { { 16039, 16035, 16164, 16089, 16166 }, { 16043, 16255, 16266, 17364, 16268 }, { 16182, 16179, 16188, 16190, 16178 } },
@@ -130,9 +134,9 @@ C.SHAMAN = {
 		end },
 	},
 	builds = {
-		{ "target", { "once", 8050 }, { "aoe", 421, 2 }, { "cast", 403 } },
+		CASTING,
 		{ "target", { "open", 403, far = true }, "attack", { "cast", 17364 }, { "cast", 8042 }, { "once", 324 } },
-		{ "target", { "once", 8050 }, { "aoe", 421, 2 }, { "cast", 403 } },
+		CASTING,
 	},
 }
 
@@ -148,9 +152,9 @@ C.MAGE = {
 		end },
 	},
 	builds = {
-		{ "stop", "target", { "aoe", 1449, 3 }, { "aoe", 120, 2 }, { "cast", 2136 }, { "cast", 400574 }, { "cast", 5143 }, { "cast", 116, unless = { 5143 } }, { "cast", 133, unless = { 5143, 116 } }, "wand" },
-		{ "stop", "target", { "open", 11366 }, { "aoe", 1449, 3 }, { "aoe", 120, 2 }, { "cast", 2136 }, { "cast", 133 }, "wand" },
-		{ "stop", "target", { "open", 116 }, { "aoe", 1449, 3 }, { "aoe", 120, 2 }, { "cast", 2136 }, { "cast", 116 }, { "cast", 133, unless = { 116 } }, "wand" },
+		{ "stop", "target", { "aoe", 1449, pack = 3 }, { "aoe", 120, pack = 2 }, { "cast", 2136 }, { "cast", 400574 }, { "cast", 5143 }, { "cast", 116, unless = { 5143 } }, { "cast", 133, unless = { 5143, 116 } }, "wand" },
+		{ "stop", "target", { "open", 11366 }, { "aoe", 1449, pack = 3 }, { "aoe", 120, pack = 2 }, { "cast", 2136 }, { "cast", 133 }, "wand" },
+		{ "stop", "target", { "open", 116 }, { "aoe", 1449, pack = 3 }, { "aoe", 120, pack = 2 }, { "cast", 2136 }, { "cast", 116 }, { "cast", 133, unless = { 116 } }, "wand" },
 	},
 }
 
@@ -192,7 +196,7 @@ C.DRUID = {
 				return { "target", "attack", { "form", 768 }, { "combo", first = { 1822 }, builder = function() return 1082 end,
 					finisher = function() return firstKnown(22568, 1079) end }, { "cast", 1322605 }, { "cast", 1082, keep = true } }
 			elseif f then
-				return { "target", "attack", { "form", f }, { "aoe", 779, 2 }, { "cast", 407995 }, { "once", 1328616 }, { "cast", 6807, keep = true } }
+				return { "target", "attack", { "form", f }, { "aoe", 779, pack = 2 }, { "cast", 407995 }, { "once", 1328616 }, { "cast", 6807, keep = true } }
 			end
 			return CASTER
 		end,
