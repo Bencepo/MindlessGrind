@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1-beta
 
 - Rogues and cats always keep their finisher: when the macro gets too long, other lines go first, then a builder or two.
 - "Play as" counts for each character now. If you play several characters, please choose again.
