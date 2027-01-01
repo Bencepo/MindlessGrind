@@ -1,7 +1,7 @@
 import re,sys
 src=open('tests/mock.py').read()
 src=src.split("R=[1784")[0]
-src=src.replace("['Locales.lua','Loop.lua','MindlessGrind.lua']","['Locales.lua','WhatsNew.lua','Classes.lua','Talents.lua','Learn.lua','Loop.lua','Kills.lua','Symbol.lua','MindlessGrind.lua']") if "['Locales.lua'" in src else src.replace("'Locales.lua','Loop.lua'","'Locales.lua','WhatsNew.lua','Classes.lua','Talents.lua','Learn.lua','Loop.lua','Kills.lua','Symbol.lua'")
+src=src.replace("['Locales.lua','Loop.lua','MindlessGrind.lua']","['Locales.lua','WhatsNew.lua','Classes.lua','Talents.lua','Learn.lua','Loop.lua','Kills.lua','Symbol.lua','Macros.lua','MindlessGrind.lua']") if "['Locales.lua'" in src else src.replace("'Locales.lua','Loop.lua'","'Locales.lua','WhatsNew.lua','Classes.lua','Talents.lua','Learn.lua','Loop.lua','Kills.lua','Symbol.lua','Macros.lua'")
 N={75:'Auto Shot',5019:'Shoot',6673:'Battle Shout',100:'Charge',402927:'Victory Rush',5308:'Execute',1310222:'Spearing Strike',12294:'Mortal Strike',7384:'Overpower',772:'Rend',1240193:'Slam',78:'Heroic Strike',1329555:'Reckless Swings',23881:'Bloodthirst',1680:'Whirlwind',6572:'Revenge',23922:'Shield Slam',2565:'Shield Block',6343:'Thunder Clap',7386:'Sunder Armor',
 7294:'Retribution Aura',465:'Devotion Aura',19740:'Blessing of Might',20375:'Seal of Command',20154:'Seal of Righteousness',21084:'Seal of Righteousness',1311649:'Seal of Fury',24275:'Hammer of Wrath',20473:'Holy Shock',20271:'Judgement',679:'Holy Strike',879:'Exorcism',26573:'Consecration',20925:'Holy Shield',
 1130:"Hunter's Mark",1978:'Serpent Sting',1293527:'Summon Hawk',3044:'Arcane Shot',2973:'Raptor Strike',19434:'Aimed Shot',1495:'Mongoose Bite',2643:'Multi-Shot',883:'Call Pet',982:'Revive Pet',13165:'Aspect of the Hawk',1317257:'Strider Kick',19306:'Counterattack',
@@ -159,6 +159,26 @@ assert step(5,'always')=='pocket' and step(5,'always',False)=='stealth' and step
 assert step(30,'off',False)=='fight' and step(30,'off')=='opener'
 L.execute('SlashCmdList.MINDLESSGRIND("stealth")'); assert g.MindlessGrindDB.sneak=='boxes'
 L.execute('SlashCmdList.MINDLESSGRIND("stealth")'); assert g.MindlessGrindDB.sneak=='off'; print('stealth: OK')
+# helpful macros: every one of every class
+import glob
+SID=set(int(x) for x in re.findall(r'\b\d{2,7}\b',open('Macros.lua').read()))
+for i in SID: N.setdefault(i,'Spell%d'%i)
+for cls in CL:
+    allm=[i for i in SID if i not in(180,255,120,6948)]
+    L,g,ns=run(cls,CL[cls]+allm); L.execute(TR+' NODES={} ev("PLAYER_ENTERING_WORLD") timers() timers() SlashCmdList.MINDLESSGRIND("macros")')
+    M=ns.Macros; groups,later=M.List(); assert later==0,(cls,later); keys=[]
+    for grp in groups.values():
+        for m in list(grp.values())[2:]:
+            assert len(m.name)<=16 and len(m.text)<=255 and not re.search('[{}<>]',m.text+m.tip),(m.name,m.text); keys.append(m.key); print('  ',cls,m.title,'|',m.tip,'|',m.text.replace('\n',' / '))
+    assert len(set(keys))==len(keys)
+    n=len(list(g.MACROS)); M.MakeAll(); M.MakeAll(); assert len(list(g.MACROS))==n+len(keys)
+    M.Take(list(groups[1].values())[2]); assert g.CURSOR>120
+    L,g,ns=run(cls,[]); L.execute('ev("PLAYER_ENTERING_WORLD") timers() timers() SlashCmdList.MINDLESSGRIND("macros")'); assert len(list(ns.Macros.List()[0]))==0
+L,g,ns=run('SHAMAN',[8071,3599]); L.execute('ev("PLAYER_ENTERING_WORLD") timers() timers()'); M=ns.Macros; M.MakeAll()
+body=lambda:[m[2] for m in g.MACROS.values() if m[1]=='MG totems'][0]
+old=body(); g.KN[8075]=True; L.execute('ev("SPELLS_CHANGED") timers()'); assert body()!=old and 'Spell8075' in body()
+L.execute('for _,m in ipairs(MACROS) do if m[1]=="MG totems" then m[2]="/mine" end end KN[8512]=true ev("SPELLS_CHANGED") timers()'); assert body()=='/mine'
+n=len(list(g.MACROS)); g.COMBAT=True; M.MakeAll(); g.COMBAT=False; assert len(list(g.MACROS))==n; print('macros: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')
 a=ns.Classes.DRUID.anchors; g.NODES=L.table_from([L.table_from(n) for n in [(1,a[1][1],5),(2,a[2][1],1),(3,a[3][1],0)]])

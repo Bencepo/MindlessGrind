@@ -25,4 +25,5 @@ Learn.lua
 Loop.lua
 Kills.lua
 Symbol.lua
+Macros.lua
 MindlessGrind.lua

@@ -3,5 +3,6 @@
 local _, ns = ...
 ns.WhatsNew = {
 	{ 1, "Rogues go straight into the fight now. Stealth and Pick Pocket are a choice: off, only for enemies of level 20 and up, where junkboxes can turn up, or before every pull. A click on the symbol or /mindless stealth switches it on and off." },
+	{ 1, "New tab Macros: ready-made macros for your class, for example Pick Pocket before every opener, Bloodrage with Battle Shout or one key for all your pet needs. A click puts one on your cursor. Only for spells you have learned, and a macro you change stays yours. /mindless macros opens it." },
 }
-ns.WhatsNewSum = "3fca5491"
+ns.WhatsNewSum = "7bf5bcad"

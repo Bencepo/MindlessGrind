@@ -7,7 +7,7 @@
 local ADDON, ns = ...
 local ipairs, pairs, pcall, type = ipairs, pairs, pcall, type
 local InCombatLockdown = InCombatLockdown
-local L, Loop, Kills, Symbol = ns.L, ns.Loop, ns.Kills, ns.Symbol
+local L, Loop, Kills, Symbol, Macros = ns.L, ns.Loop, ns.Kills, ns.Symbol, ns.Macros
 
 local VERSION = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version") or ""
 if VERSION:find("@") then VERSION = "dev" end
@@ -40,6 +40,7 @@ local DEFAULTS = {
 	learned = false,     -- play the list learned from fights by hand
 	learn = {},          -- see Learn.lua
 	fights = {},         -- ["Name - Realm"][kind of enemy] = seconds until it is dead
+	macros = {},         -- ["Name - Realm"][key] = text: the helpful macros as they were written
 	minimap = {},
 }
 
@@ -377,8 +378,56 @@ local function SpellSwitches(sec, y, ids, x1, x2, after, packs)
 	return math.ceil(#ids / 2) * 24
 end
 
-local builtFor -- the build the settings window shows
+local builtFor, builtMacros -- the build and the macros the settings window shows
 local ShowSettings
+
+-- The helpful macros of the class: icon, name, one line, and a button that hands it over.
+local function MacroPage(w)
+	local groups, later = Macros.List()
+	local rows, look = {}, w.T
+	for n, g in ipairs(groups) do
+		local sec = w:Section("macros" .. n, g[1], (#g - 2) * 36 + 8, g[2])
+		for i = 3, #g do
+			local m, y = g[i], -6 - (i - 3) * 36
+			local icon = CreateFrame("Button", nil, sec)
+			icon:SetSize(28, 28)
+			icon:SetPoint("TOPLEFT", 16, y)
+			local tex = icon:CreateTexture(nil, "ARTWORK")
+			tex:SetAllPoints()
+			tex:SetTexture(m.texture)
+			UI:SkinIcon(tex, icon, look)
+			icon:SetScript("OnClick", function() Macros.Take(m) w:Refresh() end)
+			icon:SetScript("OnEnter", function(self) Tip(self, m.title, m.text, L["Click: put it on your cursor"]) end)
+			icon:SetScript("OnLeave", GameTooltip_Hide)
+			local title = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			title:SetPoint("TOPLEFT", 54, y - 1)
+			title:SetText(m.title)
+			sec:Text(54, y - 16, m.tip, 250)
+			local take = sec:Button(L["Take"], 84, function() Macros.Take(m) end, L["Makes the macro and puts it on your cursor. Drop it on any action bar slot."])
+			take:SetPoint("TOPRIGHT", -16, y - 3)
+			local on = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			on:SetPoint("CENTER", take)
+			on:SetText(L["On your bar"])
+			on:SetTextColor(look.accent[1], look.accent[2], look.accent[3])
+			rows[#rows + 1] = { m.name, take, on }
+		end
+	end
+	local sec = w:Section("macrosall", L["All of them"], later > 0 and 52 or 34, "list")
+	if groups[1] then
+		sec:Button(L["Make all"], 110, Macros.MakeAll, L["Makes every macro of this page at once. Macros you already have stay as they are."]):SetPoint("TOPRIGHT", -16, -6)
+	end
+	local count = sec:Text(16, -11, "", 250)
+	if later > 0 then sec:Text(16, -34, L["%d more as soon as you learn their spells."]:format(later), 380) end
+	w:OnRefresh(function()
+		local bars = Macros.OnBars()
+		for _, r in ipairs(rows) do
+			r[2]:SetShown(not bars[r[1]])
+			r[3]:SetShown(bars[r[1]] or false)
+		end
+		count:SetText(L["Character macros in use: %d"]:format(Macros.Count()))
+	end)
+	return Macros.Sign()
+end
 
 local function BuildSettings()
 	builtFor = ns.Talents.Spec()
@@ -388,6 +437,7 @@ local function BuildSettings()
 	local w, c = settingsWin, ns.Class
 	local X1, X2 = 16, 220
 	w:Tab("loop", L["Loop"], "infinity")
+	w:Tab("macros", L["Macros"], "grid")
 	w:Tab("fun", L["Streaks"], "skull")
 	w:Tab("ranks", L["Ranks"], "star")
 	w:Tab("look", L["Look"], "palette")
@@ -515,6 +565,9 @@ local function BuildSettings()
 		end
 	end
 
+	w:Tab("macros")
+	builtMacros = MacroPage(w)
+
 	w:Tab("fun")
 	local function none() end
 	sec = w:Section("streak", L["Kill streaks"], 112, "flame")
@@ -609,7 +662,7 @@ end
 
 -- A window for the build played now: after a change of the build it is made again.
 local function OpenSettings(again)
-	if settingsWin and (again == true or builtFor ~= ns.Talents.Spec()) then
+	if settingsWin and (again == true or builtFor ~= ns.Talents.Spec() or builtMacros ~= Macros.Sign()) then
 		settingsWin:Hide()
 		settingsWin = nil
 	end
@@ -639,6 +692,9 @@ SlashCmdList.MINDLESSGRIND = function(msg)
 		if not db.hidden then Symbol.Touch() end
 	elseif button and msg == "macro" then
 		TakeMacro()
+	elseif button and msg == "macros" then
+		ShowSettings()
+		settingsWin:SelectTab("macros")
 	elseif button and msg == "stealth" then
 		ToggleSneak()
 	elseif button and msg == "test" then
@@ -687,6 +743,7 @@ local function RebuildSoon(delay)
 		ns.Learn.Forget()
 		ns.Talents.Read()
 		Build()
+		Macros.Update()
 		ScanBars()
 		if settingsWin and settingsWin:IsShown() then ShowSettings() end
 	end)
@@ -738,7 +795,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 		pcall(RegisterMinimap)
 		pcall(function()
 			UI:Register(ADDON, { sv = db, theme = Theme, bugUrl = BUG_URL, site = SITE, whatsNew = ns.WhatsNew,
-				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, fights = true, learn = true, kills = true } } })
+				share = { version = 1, db = function() return db end, defaults = DEFAULTS, skip = { minimap = true, fights = true, learn = true, kills = true, macros = true } } })
 		end)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
 			"SPELLS_CHANGED", "UPDATE_MACROS", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_STEALTH", "UI_ERROR_MESSAGE",
