@@ -148,6 +148,12 @@ L.execute('ONSLOT=3 MindlessGrindDB.hideOnBar=false FREE=1 DUR=5 C_Container.Get
 L.execute('COMBAT=true tick()'); assert notes() is None; L.execute('COMBAT=false ONSLOT=nil ev("ACTIONBAR_SLOT_CHANGED",3) timers() tick()')
 L.execute('CreateMacro=function() end MACROS={} ev("UPDATE_MACROS") timers() EV.scripts.OnUpdate(EV,1)'); assert 'No free macro' in notes()
 print('symbol: OK')
+# pockets: only where junkboxes drop
+L,g,ns,x=go('ROGUE',CL['ROGUE'],2); g.STATE=L.table_from({'stealth':True,'harm,nodead':True})
+L.execute('UnitLevel=function(u) return u=="target" and MOB or 60 end ev("PLAYER_TARGET_CHANGED")')
+def step(mob,boxes=True): g.MOB=mob; g.MindlessGrindDB.pocketBoxes=boxes; g.NOW+=3; return ns.Loop.Decide()[0]
+assert [step(m) for m in (5,19,20,45,-1)]==['opener','opener','pocket','pocket','pocket'],[step(m) for m in (5,19,20,45,-1)]
+assert step(5,False)=='pocket'; print('pockets: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')
 a=ns.Classes.DRUID.anchors; g.NODES=L.table_from([L.table_from(n) for n in [(1,a[1][1],5),(2,a[2][1],1),(3,a[3][1],0)]])

@@ -2,23 +2,6 @@
 -- The "What's new" window of BencepoUI shows these lines once after an update.
 local _, ns = ...
 ns.WhatsNew = {
-	{ "p", "First beta, for all nine classes. Please tell me how it plays: your class, your build and what /mindless debug prints, as a comment on CurseForge or an issue on GitHub." },
-	{ 1, "One button for the whole grind: every press does the next step, from buffs and pet to target and fight. One press casts at most one spell, nothing runs without you." },
-	{ 1, "Plays your build: reads your talents, picks the priority list of your tree and adds the spells your talents bring. A respec, a new level or a new weapon is picked up by itself. You can also choose the build." },
-	{ 1, "Learns how long your fights last: damage over time and Hunter's Mark are only used when your enemies live long enough for them." },
-	{ 1, "Near and far: up close and at range it uses what works there, melee builds skip the ranged pull when the enemy is already close." },
-	{ 1, "Cleave and other area attacks join in when your last fights had several enemies at once." },
-	{ 1, "Learns from you: fight by hand for a while and it makes a priority list from your own spells and order. It also shows how long your fights last by hand and with the button. The data stays on your computer." },
-	{ 1, "Use it from your action bar: the macro \"Mindless\" follows the loop, so no key binding changes. Or give it a key of its own." },
-	{ 1, "Rogues start from Stealth, pick the pockets of humanoids and open with the right move for their weapon. Hunters and warlocks call their pet and send it in. Druids fight as cat, bear or caster." },
-	{ 1, "A switch for every spell and buff of your build. Spells you have not learned yet are skipped." },
-	{ 1, "Heals, shields and Mend Pet stay yours." },
-	{ 1, "A small round symbol shows the next spell and your key. It comes with the first press and fades when you stop. Size, opacity, colour and place are yours, also in Edit Mode." },
-	{ 1, "Checks whether the macro is on your bars, also after Stealth or a form swapped the bar. If it is missing, a click on the symbol hands it to you." },
-	{ 1, "Kill streaks: the symbol counts your kills in a row, a ring shows how long the streak lasts, and every kill sounds a half step higher. Or pick your own sound, or none." },
-	{ 1, "Now and then a word about the next small goal: kills to your next level or to your best streak." },
-	{ 1, "Ranks for your kills in total, from Button Curious to One With the Key, and a receipt after every session: a line in the chat, a click opens it." },
-	{ 1, "One hint when it is time for a vendor: full bags, worn gear or little ammunition." },
-	{ 1, "With Bonanza installed, the settings open its farm spots for your level." },
+	{ 1, "Rogues pick pockets only from enemies of level 20 and up, where junkboxes can turn up. Below that the opener comes right away. A switch in the settings brings back every pocket." },
 }
-ns.WhatsNewSum = "f4bf65e4"
+ns.WhatsNewSum = "e206402c"

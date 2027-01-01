@@ -498,9 +498,13 @@ function Loop.Sneaks()
 	return db().stealth
 end
 
+local BOXES = 20 -- from enemies of about this level on, pockets can hold a junkbox
+
 local function wantsPocket()
 	local id = ns.Class.pocket
 	if not (id and db().pocket and known(id)) or st.pocketDone or st.pocketTries >= TRIES then return false end
+	local level = db().pocketBoxes and read(UnitLevel, "target")
+	if level and level > 0 and level < BOXES then return false end -- -1: far above you
 	local kind, kindID = read(UnitCreatureType, "target")
 	return kind == nil or kindID == nil or kindID == HUMANOID -- hidden by the game: just try
 end

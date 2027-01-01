@@ -31,7 +31,7 @@ local DEFAULTS = {
 	spec = "auto",       -- or 1, 2, 3: the talent tree to play as
 	spells = {},         -- [spellID] = false/true: the switches of spells and buffs
 	points = 3,          -- builders before the finisher (rogue, cat)
-	stealth = true, pocket = true, opener = "auto", builder = "auto", -- rogue
+	stealth = true, pocket = true, pocketBoxes = true, opener = "auto", builder = "auto", -- rogue
 	prowl = false, form = "cat", -- druid
 	pet = true, petSpell = "auto", -- hunter, warlock
 	wand = true,         -- casters
@@ -428,6 +428,7 @@ local function BuildSettings()
 	if isRogue then
 		extra[#extra + 1] = { L["Stealth"], L["Every pull starts from Stealth."], "stealth" }
 		extra[#extra + 1] = { L["Pick Pocket"], L["Picks the pockets of humanoids before the opener. Stand still for it. Turn on auto loot in the game's options."], "pocket" }
+		extra[#extra + 1] = { L["Only for junkboxes"], L["Picks pockets only from enemies of level 20 and up, where junkboxes can turn up. Off: every humanoid, for a few coins."], "pocketBoxes" }
 	elseif isDruid then
 		extra[#extra + 1] = { Loop.Name(c.stealth) or "Prowl", L["Cats start every pull hidden."], "prowl" }
 	end

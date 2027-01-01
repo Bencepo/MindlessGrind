@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Rogues pick pockets only from enemies of level 20 and up, where junkboxes can turn up. Below that the opener comes right away. A switch in the settings brings back every pocket.
+
 ## 0.1.0-beta
 
 First beta, for all nine classes. Please tell me how it plays: your class, your build and what `/mindless debug` prints, as a comment on CurseForge or an issue on GitHub.
