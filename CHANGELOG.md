@@ -14,4 +14,9 @@ First version, for all nine classes.
 - Rogues start from Stealth, pick the pockets of humanoids and open with the right move for their weapon. Hunters and warlocks call their pet and send it in. Druids fight as cat, bear or caster.
 - A switch for every spell and buff of your build. Spells you have not learned yet are skipped.
 - Heals, shields and Mend Pet stay yours.
-- With Bonanza installed, a click on the place name lists farm spots for your level.
+- A small round symbol shows the next spell and your key. It comes with the first press and fades when you stop. Size, opacity, colour and place are yours, also in Edit Mode.
+- Checks whether the macro is on your bars, also after Stealth or a form swapped the bar. If it is missing, a click on the symbol hands it to you.
+- Kill streaks: the symbol counts your kills in a row, a ring shows how long the streak lasts, and every kill sounds a half step higher. Or pick your own sound, or none.
+- Now and then a word about the next small goal: kills to your next level or to your best streak.
+- Eat and drink with the same button between fights, if you switch it on.
+- With Bonanza installed, the settings open its farm spots for your level.

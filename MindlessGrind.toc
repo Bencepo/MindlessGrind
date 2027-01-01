@@ -23,4 +23,6 @@ Classes.lua
 Talents.lua
 Learn.lua
 Loop.lua
+Kills.lua
+Symbol.lua
 MindlessGrind.lua

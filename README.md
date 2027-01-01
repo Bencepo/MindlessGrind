@@ -12,12 +12,14 @@
 - **Made for each class.** Rogues pick pockets from Stealth before the opener, hunters and warlocks send their pet, druids fight as cat, bear or caster, casters fall back to the wand.
 - **No key binding changes.** Drop the macro on your action bar and press the key you already have there. A key of its own works too.
 - **Your loop.** A switch for every spell and buff of your build. Spells you have not learned yet are skipped.
-- **Farm spots.** With [Bonanza](https://www.curseforge.com/wow/addons/bonanza) a click on the place name lists spots for your level.
+- **Small and out of the way.** A round symbol shows the next spell and your key while you press, and fades when you stop.
+- **Kill streaks.** It counts your kills in a row, with a ring that runs down and tones that climb.
+- **Farm spots.** With [Bonanza](https://www.curseforge.com/wow/addons/bonanza) the settings open a list of spots for your level.
 
 ## How to use
 
 - `/mindless macro` puts the macro on your cursor. Drop it on your action bar and press that key.
-- `/mindless` opens the settings. Move the panel in the game's Edit Mode or drag it.
+- `/mindless` opens the settings. Move the symbol in the game's Edit Mode or drag it.
 
 ## Good to know
 

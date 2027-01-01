@@ -17,6 +17,7 @@
     "Settings",
     "SlashCmdList",
     "ERR_ALREADY_PICKPOCKETED",
+    "COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED",
     "GameTooltip_Hide",
     "GetActionText",
     "MacroFrame",

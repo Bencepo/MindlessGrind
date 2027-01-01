@@ -13,6 +13,11 @@ ns.WhatsNew = {
 	{ 1, "Rogues start from Stealth, pick the pockets of humanoids and open with the right move for their weapon. Hunters and warlocks call their pet and send it in. Druids fight as cat, bear or caster." },
 	{ 1, "A switch for every spell and buff of your build. Spells you have not learned yet are skipped." },
 	{ 1, "Heals, shields and Mend Pet stay yours." },
-	{ 1, "With Bonanza installed, a click on the place name lists farm spots for your level." },
+	{ 1, "A small round symbol shows the next spell and your key. It comes with the first press and fades when you stop. Size, opacity, colour and place are yours, also in Edit Mode." },
+	{ 1, "Checks whether the macro is on your bars, also after Stealth or a form swapped the bar. If it is missing, a click on the symbol hands it to you." },
+	{ 1, "Kill streaks: the symbol counts your kills in a row, a ring shows how long the streak lasts, and every kill sounds a half step higher. Or pick your own sound, or none." },
+	{ 1, "Now and then a word about the next small goal: kills to your next level or to your best streak." },
+	{ 1, "Eat and drink with the same button between fights, if you switch it on." },
+	{ 1, "With Bonanza installed, the settings open its farm spots for your level." },
 }
-ns.WhatsNewSum = "2c8d19a8"
+ns.WhatsNewSum = "20b9002f"
