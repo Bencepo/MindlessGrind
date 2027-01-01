@@ -31,7 +31,8 @@ local DEFAULTS = {
 	spec = "auto",       -- or 1, 2, 3: the talent tree to play as
 	spells = {},         -- [spellID] = false/true: the switches of spells and buffs
 	points = 3,          -- builders before the finisher (rogue, cat)
-	stealth = true, pocket = true, pocketBoxes = true, opener = "auto", builder = "auto", -- rogue
+	sneak = "off", -- "boxes": Stealth and Pick Pocket where junkboxes can drop, "always": with every pull (rogue)
+	opener = "auto", builder = "auto", -- rogue
 	prowl = false, form = "cat", -- druid
 	pet = true, petSpell = "auto", -- hunter, warlock
 	wand = true,         -- casters
@@ -244,6 +245,22 @@ local function Tip(owner, title, ...)
 	GameTooltip:Show()
 end
 
+local SNEAK = { { "off", L["Off: straight into the fight"] }, { "boxes", L["For junkboxes, level 20 and up"] }, { "always", L["Before every pull"] } }
+
+local function SetSneak(mode)
+	db.sneak = mode
+	if mode ~= "off" then db.sneakOn = mode end
+	Build()
+	if settingsWin and settingsWin:IsShown() then settingsWin:Refresh() end
+end
+
+-- A click on the symbol or /mindless stealth: off, or back to what was on before.
+local function ToggleSneak()
+	if ns.class ~= "ROGUE" then return end
+	SetSneak(db.sneak == "off" and (db.sneakOn or "boxes") or "off")
+	Symbol.Note(db.sneak == "off" and L["Stealth off"] or db.sneak == "boxes" and L["Stealth on: junkboxes"] or L["Stealth on: every pull"])
+end
+
 local HINT = {
 	stealth = L["Go into Stealth"], target = L["Find a target"], pocket = L["Pick the pocket"],
 	opener = L["Open the fight"], fight = L["Fight"], prep = L["Get ready"],
@@ -267,11 +284,18 @@ local function Create()
 	Symbol.Create(T, {
 		settings = function() ToggleSettings() end,
 		macro = TakeMacro,
+		click = ToggleSneak,
 		tip = function(owner)
-			Tip(owner, "Mindless Grind", L["Build: %s"]:format(ns.Talents.Name(ns.Talents.Spec())),
-				L["Next: %s"]:format(shown.why or HINT[shown.step] or ""),
-				Missing() and L["Click: the macro for your action bar"] or L["Press again and again: each press does the next step."],
-				L["Right-click: settings and key"], unpack(errands))
+			local lines = { L["Build: %s"]:format(ns.Talents.Name(ns.Talents.Spec())), L["Next: %s"]:format(shown.why or HINT[shown.step] or "") }
+			if Missing() then
+				lines[#lines + 1] = L["Click: the macro for your action bar"]
+			else
+				lines[#lines + 1] = L["Press again and again: each press does the next step."]
+				if ns.class == "ROGUE" then lines[#lines + 1] = L["Click: Stealth on or off"] end
+			end
+			lines[#lines + 1] = L["Right-click: settings and key"]
+			for _, e in ipairs(errands) do lines[#lines + 1] = e end
+			Tip(owner, "Mindless Grind", unpack(lines))
 		end,
 	})
 end
@@ -426,9 +450,9 @@ local function BuildSettings()
 	local extra = {}
 	if c.pet then extra[#extra + 1] = { L["Call and send the pet"], L["Calls your pet and sends it at your target with every pull."], "pet" } end
 	if isRogue then
-		extra[#extra + 1] = { L["Stealth"], L["Every pull starts from Stealth."], "stealth" }
-		extra[#extra + 1] = { L["Pick Pocket"], L["Picks the pockets of humanoids before the opener. Stand still for it. Turn on auto loot in the game's options."], "pocket" }
-		extra[#extra + 1] = { L["Only for junkboxes"], L["Picks pockets only from enemies of level 20 and up, where junkboxes can turn up. Off: every humanoid, for a few coins."], "pocketBoxes" }
+		sec = pages.setup:Section("sneak", L["Before the fight"], 54, "eye_off")
+		sec:Dropdown(110, -4, L["Stealth and Pick Pocket"], 220, SNEAK, function() return db.sneak end, SetSneak,
+			L["For junkboxes: only for humanoids of level 20 and up, where junkboxes can turn up. Before every pull: any humanoid's pockets. A click on the symbol or /mindless stealth switches it off and on. Turn on auto loot in the game's options."])
 	elseif isDruid then
 		extra[#extra + 1] = { Loop.Name(c.stealth) or "Prowl", L["Cats start every pull hidden."], "prowl" }
 	end
@@ -615,6 +639,8 @@ SlashCmdList.MINDLESSGRIND = function(msg)
 		if not db.hidden then Symbol.Touch() end
 	elseif button and msg == "macro" then
 		TakeMacro()
+	elseif button and msg == "stealth" then
+		ToggleSneak()
 	elseif button and msg == "test" then
 		Kills.Test()
 	elseif button and msg == "receipt" then
@@ -694,6 +720,7 @@ events:SetScript("OnEvent", function(self, event, _, arg2, arg3)
 	if event == "PLAYER_LOGIN" then
 		MindlessGrindDB = MindlessGrindDB or {}
 		db = MindlessGrindDB
+		db.stealth, db.pocket, db.pocketBoxes = nil, nil, nil -- replaced by sneak
 		if db.scale then db.scale, db.point, db.compact = nil, nil, nil end -- the big panel of the first builds
 		ns.db = db
 		for k, v in pairs(DEFAULTS) do

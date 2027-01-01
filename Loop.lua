@@ -495,15 +495,15 @@ function Loop.Sneaks()
 	local c = ns.Class
 	if not (c.stealth and known(c.stealth)) then return false end
 	if c.stealthForm then return db().prowl and c.form() == c.stealthForm end
-	return db().stealth
+	return db().sneak ~= "off"
 end
 
 local BOXES = 20 -- from enemies of about this level on, pockets can hold a junkbox
 
 local function wantsPocket()
 	local id = ns.Class.pocket
-	if not (id and db().pocket and known(id)) or st.pocketDone or st.pocketTries >= TRIES then return false end
-	local level = db().pocketBoxes and read(UnitLevel, "target")
+	if not (id and db().sneak ~= "off" and known(id)) or st.pocketDone or st.pocketTries >= TRIES then return false end
+	local level = db().sneak == "boxes" and read(UnitLevel, "target")
 	if level and level > 0 and level < BOXES then return false end -- -1: far above you
 	local kind, kindID = read(UnitCreatureType, "target")
 	return kind == nil or kindID == nil or kindID == HUMANOID -- hidden by the game: just try
@@ -529,7 +529,13 @@ local function decide()
 		return "prep", form, "/cast " .. name(form), nil, "form"
 	end
 	local target = cond("harm,nodead")
-	if Loop.Sneaks() then
+	local sneaks = Loop.Sneaks()
+	if sneaks and c.pocket and not hidden and db().sneak == "boxes" then
+		-- Stealth only for a pocket worth it, so the enemy comes first
+		if not target then return "target", nil, TARGET end
+		sneaks = wantsPocket()
+	end
+	if sneaks or hidden and c.pocket then -- hidden by hand: open from there, too
 		if not hidden then return "stealth", c.stealth, "/cast [nostealth,nocombat] " .. name(c.stealth) end
 		if not target then return "target", nil, TARGET end
 		if now < st.waitUntil then return "pocket", c.pocket, "" end

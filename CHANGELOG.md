@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Rogues pick pockets only from enemies of level 20 and up, where junkboxes can turn up. Below that the opener comes right away. A switch in the settings brings back every pocket.
+- Rogues go straight into the fight now. Stealth and Pick Pocket are a choice: off, only for enemies of level 20 and up, where junkboxes can turn up, or before every pull. A click on the symbol or `/mindless stealth` switches it on and off.
 
 ## 0.1.0-beta
 

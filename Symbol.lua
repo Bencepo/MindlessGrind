@@ -168,7 +168,7 @@ function Symbol.Create(T, actions)
 	end)
 	f:SetScript("OnMouseUp", function(_, mouse)
 		if moving then return end
-		if mouse == "RightButton" then actions.settings() elseif hint then actions.macro() end
+		if mouse == "RightButton" then actions.settings() elseif hint then actions.macro() else actions.click() end
 	end)
 	f:SetScript("OnEnter", function() actions.tip(f) end)
 	f:SetScript("OnLeave", GameTooltip_Hide)

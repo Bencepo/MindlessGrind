@@ -2,6 +2,6 @@
 -- The "What's new" window of BencepoUI shows these lines once after an update.
 local _, ns = ...
 ns.WhatsNew = {
-	{ 1, "Rogues pick pockets only from enemies of level 20 and up, where junkboxes can turn up. Below that the opener comes right away. A switch in the settings brings back every pocket." },
+	{ 1, "Rogues go straight into the fight now. Stealth and Pick Pocket are a choice: off, only for enemies of level 20 and up, where junkboxes can turn up, or before every pull. A click on the symbol or /mindless stealth switches it on and off." },
 }
-ns.WhatsNewSum = "e206402c"
+ns.WhatsNewSum = "3fca5491"
