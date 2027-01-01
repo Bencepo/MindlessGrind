@@ -1,0 +1,116 @@
+import re,sys
+src=open('tests/mock.py').read()
+src=src.split("R=[1784")[0]
+src=src.replace("['Locales.lua','Loop.lua','MindlessGrind.lua']","['Locales.lua','WhatsNew.lua','Classes.lua','Talents.lua','Learn.lua','Loop.lua','MindlessGrind.lua']") if "['Locales.lua'" in src else src.replace("'Locales.lua','Loop.lua'","'Locales.lua','WhatsNew.lua','Classes.lua','Talents.lua','Learn.lua','Loop.lua'")
+N={75:'Auto Shot',5019:'Shoot',6673:'Battle Shout',100:'Charge',402927:'Victory Rush',5308:'Execute',1310222:'Spearing Strike',12294:'Mortal Strike',7384:'Overpower',772:'Rend',1240193:'Slam',78:'Heroic Strike',1329555:'Reckless Swings',23881:'Bloodthirst',1680:'Whirlwind',6572:'Revenge',23922:'Shield Slam',2565:'Shield Block',6343:'Thunder Clap',7386:'Sunder Armor',
+7294:'Retribution Aura',465:'Devotion Aura',19740:'Blessing of Might',20375:'Seal of Command',20154:'Seal of Righteousness',21084:'Seal of Righteousness',1311649:'Seal of Fury',24275:'Hammer of Wrath',20473:'Holy Shock',20271:'Judgement',679:'Holy Strike',879:'Exorcism',26573:'Consecration',20925:'Holy Shield',
+1130:"Hunter's Mark",1978:'Serpent Sting',1293527:'Summon Hawk',3044:'Arcane Shot',2973:'Raptor Strike',19434:'Aimed Shot',1495:'Mongoose Bite',2643:'Multi-Shot',883:'Call Pet',982:'Revive Pet',13165:'Aspect of the Hawk',1317257:'Strider Kick',19306:'Counterattack',
+1784:'Stealth',921:'Pick Pocket',8676:'Ambush',1833:'Cheap Shot',703:'Garrote',14251:'Riposte',5171:'Slice and Dice',2098:'Eviscerate',1329283:'Shank',1752:'Sinister Strike',53:'Backstab',1310706:'Mutilate',16511:'Hemorrhage',
+1243:'Power Word: Fortitude',588:'Inner Fire',15473:'Shadowform',14914:'Holy Fire',589:'Shadow Word: Pain',8092:'Mind Blast',585:'Smite',2944:'Devouring Plague',15407:'Mind Flay',
+324:'Lightning Shield',8017:'Rockbiter Weapon',8024:'Flametongue Weapon',8232:'Windfury Weapon',8050:'Flame Shock',8042:'Earth Shock',403:'Lightning Bolt',17364:'Stormstrike',
+1459:'Arcane Intellect',168:'Frost Armor',7302:'Ice Armor',6117:'Mage Armor',2136:'Fire Blast',400574:'Arcane Blast',5143:'Arcane Missiles',116:'Frostbolt',133:'Fireball',11366:'Pyroblast',
+697:'Summon Voidwalker',688:'Summon Imp',712:'Summon Succubus',706:'Demon Armor',687:'Demon Skin',172:'Corruption',980:'Bane of Agony',18265:'Siphon Life',689:'Drain Life',686:'Shadow Bolt',348:'Immolate',17962:'Conflagrate',
+1126:'Mark of the Wild',467:'Thorns',768:'Cat Form',5487:'Bear Form',9634:'Dire Bear Form',24858:'Moonkin Form',5215:'Prowl',9005:'Pounce',5176:'Wrath',8921:'Moonfire',5570:'Insect Swarm',2912:'Starfire',1822:'Rake',1082:'Claw',22568:'Ferocious Bite',1079:'Rip',1322605:'Shifting Power',407995:'Primal Bite',1328616:'Lacerate',779:'Swipe',6807:'Maul'}
+src=re.sub(r"names=\{1784.*?\n","names=NAMES\n",src)
+src=src.replace("format=string.format;","format=string.format; UnitLevel=function() return LVL or 60 end GetSpellBaseCooldown=function(id) return CDS and CDS[id] or 0 end CheckInteractDistance=function() return CLOSE end UnitIsUnit=function(a,b) return b=='target' and a=='nameplate1' end UnitIsDead=function(u) return DEADPLATE==u end UnitCanAttack=function(_,u) return (tonumber(u:match('%d+')) or 99)<=(PACK or 1) end UnitAffectingCombat=function() return true end UnitThreatSituation=function() return 3 end ISH=function(id) return not (HEAL and HEAL[id]) end UnitClassification=function() return KINDC or 'normal' end GetWeaponEnchantInfo=function() return IMB or false end C_SpellBook={IsSpellKnown=function(id) return KN[id] or false end}")
+src=src.replace("return 1,\"\",\"\",\"\",1,2,DAGGER and 15 or 7 end","return id,\"\",\"\",\"\",1,2,id end").replace("GetItemInfoInstant=function()","GetItemInfoInstant=function(id)").replace("GetInventoryItemID=function() return 1 end","GetInventoryItemID=function(_,s) if s==18 then return WAND and 19 end return DAGGER and 15 or 7 end")
+src=src.replace('C_Spell={GetSpellName','C_Spell={IsSpellHarmful=function(id) return ISH(id) end,GetSpellName')
+N.update({12292:'Sweeping Strikes',845:'Cleave',13877:'Blade Flurry',421:'Chain Lightning',1449:'Arcane Explosion',120:'Cone of Cold'})
+NAMES=N
+exec(src)
+TR='''
+local sp=...
+C_ClassTalents={GetActiveConfigID=function() return 1 end}
+C_Traits={GetConfigInfo=function() return {treeIDs={9}} end,GetGroupDisplayInfoByTreeID=function() if NOGROUPS then return nil end return {{groupID=1,displayName="T1"},{groupID=2,displayName="T2"},{groupID=3,displayName="T3"}} end,
+GetTreeNodes=function() local t={} for i=1,#NODES do t[i]=i end return t end,
+GetNodeInfo=function(_,n) local x=NODES[n] return {entryIDs={n},groupIDs={x[1],77},posX=x[1]*5000,currentRank=x[3],activeRank=0,ranksPurchased=x[3]} end,
+GetEntryInfo=function(_,e) return {definitionID=e} end,GetDefinitionInfo=function(d) return {spellID=NODES[d][2]} end}'''
+CL={'WARRIOR':[6673,100,402927,5308,1310222,12294,7384,772,1240193,78,1329555,23881,1680,6572,23922,2565,6343,7386],
+'PALADIN':[7294,465,19740,20375,20154,21084,1311649,24275,20473,20271,679,879,26573,20925],
+'HUNTER':[75,1130,1978,3044,2973,19434,1495,2643,883,982,13165,1293527,1317257],
+'ROGUE':[1784,921,8676,1833,703,14251,5171,2098,1329283,1752,53,1310706,16511],
+'PRIEST':[5019,1243,588,15473,14914,589,8092,585,2944,15407],'SHAMAN':[324,8017,8024,8232,8050,8042,403,17364],
+'MAGE':[5019,1459,168,7302,6117,2136,400574,5143,116,133,11366],'WARLOCK':[5019,697,688,706,687,172,980,18265,689,686,348,17962],
+'DRUID':[1126,467,768,5487,24858,5215,9005,5176,8921,5570,2912,1822,1082,22568,1079,1322605,407995,1328616,779,6807]}
+def go(cls,known,tree,talents=(),setup=''):
+    L,g,ns=run(cls,known); L.execute(TR+' NODES={}'); 
+    an=L.execute('return ...') if 0 else None
+    a=ns['Classes'][cls]['anchors']
+    nodes=[(t,a[t][i],3 if t==tree and i<3 else (1 if i==0 else 0)) for t in (1,2,3) for i in (1,2,3)]
+    nodes+= [(tree,s,1) for s in talents]
+    g.NODES=L.table_from([L.table_from(n) for n in nodes]); L.execute(setup+' ev("PLAYER_ENTERING_WORLD") timers() timers()')
+    assert ns.Talents.Spec()==tree,(cls,tree,ns.Talents.Spec(),list(ns.Talents.points.values()))
+    x=ns.Loop.fight.text; assert len(x)<=255 and 'nil' not in x
+    return L,g,ns,x
+for cls,k in CL.items():
+    for tree in (1,2,3):
+        for su in ('WAND=true DAGGER=true','NOGROUPS=true'):
+            L,g,ns,x=go(cls,k,tree,(12862,408248) if tree==1 else (),su)
+            L.execute('SlashCmdList.MINDLESSGRIND("") EV.scripts.OnUpdate(EV,1) SlashCmdList.MINDLESSGRIND("")')
+        print(f'== {cls} {ns.Talents.Name(tree)} ({len(x)})\n{x}')
+        if cls in('ROGUE','MAGE','WARLOCK'): print('   [wand/daggers]',go(cls,k,tree,(),'WAND=true DAGGER=true')[3].replace('\n',' | '))
+    basic={'WARRIOR':[78],'PALADIN':[20154],'HUNTER':[75,2973],'ROGUE':[1752,2098,1784],'PRIEST':[585],'SHAMAN':[403,8017],'MAGE':[133],'WARLOCK':[686,687],'DRUID':[5176,1126]}[cls]
+    L,g,ns=run(cls,basic); L.execute('LVL=1 ev("PLAYER_ENTERING_WORLD") timers() timers()'); print('   lvl1:',ns.Loop.fight.text.replace('\n',' | '))
+def steps(cls,tree,seq,setup=''):
+    L,g,ns,x=go(cls,CL[cls],tree,(),setup); print('--',cls)
+    for conds,aur in seq:
+        g.STATE=L.table_from({k:True for k in conds}); g.AURAS=L.table_from([L.table_from({'name':n}) for n in aur]); g.NOW+=5
+        print('  ',conds,'->',repr(L.eval('press()')))
+steps('DRUID',2,[((),()),((),('Mark of the Wild',)),(('noform',),('Mark of the Wild','Thorns')),((),('Mark of the Wild','Thorns')),(('harm,nodead',),('Mark of the Wild','Thorns'))])
+steps('WARLOCK',1,[(('nopet',),()),(('nopet',),()),(('nopet',),()),((),()),(('harm,nodead',),('Demon Armor',))])
+steps('SHAMAN',2,[((),()),((),('Lightning Shield',))]); steps('HUNTER',1,[(('nopet',),()),(('@pet,dead',),()),((),()),((),('Aspect of the Hawk',))])
+# length of fights
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1); print('mark at start:',"Hunter's Mark" in x,'sting:','Serpent Sting' in x)
+def kill(sec,kind):
+    g.KINDC=kind; g.STATE=L.table_from({'harm,nodead':True}); L.execute('ev("PLAYER_TARGET_CHANGED") ev("PLAYER_REGEN_DISABLED") COMBAT=true tick()'); g.NOW+=sec
+    g.STATE=L.table_from({'dead':True,'harm,dead':True}); L.execute('tick() COMBAT=false ev("PLAYER_REGEN_ENABLED") STATE={} tick()')
+    f=ns.Loop.fight.text; print('  after %ds %s: avg %.1f mark=%s sting=%s'%(sec,kind,ns.Loop.Expected(kind),"Hunter's Mark" in f,'Serpent Sting' in f))
+for t in (5,5,5): kill(t,'normal')
+for t in (30,30,30): kill(t,'normal')
+kill(6,'normal');kill(4,'normal');kill(4,'normal');kill(4,'normal')
+g.KINDC='elite'; g.STATE=L.table_from({'harm,nodead':True}); L.execute('tick()'); print('elite target: mark',"Hunter's Mark" in ns.Loop.fight.text)
+# packs and distance
+for cls,tree in (('WARRIOR',1),('WARRIOR',2),('PALADIN',3),('HUNTER',1),('ROGUE',2),('MAGE',3),('SHAMAN',1)):
+    L,g,ns,x=go(cls,CL[cls]+[12292,845,13877,421,1449,120],tree); g.PACK=3
+    for _ in range(3): L.execute('STATE={["harm,nodead"]=true} COMBAT=true tick() COMBAT=false ev("PLAYER_REGEN_ENABLED") STATE={} tick()')
+    f=ns.Loop.fight.text; assert len(f)<=255; print('pack %.1f'%ns.Loop.Pack(),cls,f.replace('\n',' | '))
+    L.execute('SlashCmdList.MINDLESSGRIND("")'); g.PACK=1
+    for _ in range(4): L.execute('STATE={["harm,nodead"]=true} COMBAT=true tick() COMBAT=false ev("PLAYER_REGEN_ENABLED") STATE={} tick()')
+    assert ns.Loop.fight.text!=f; print('   back to one:',ns.Loop.fight.text==x)
+L,g,ns,x=go('SHAMAN',CL['SHAMAN'],2); g.CLOSE=True; L.execute('tick()'); print('close:', 'Lightning Bolt' in x, 'Lightning Bolt' in ns.Loop.fight.text)
+# learning
+def fights(L,g,ns,casts,n,sec=9,loop=False):
+    for _ in range(n):
+        g.KINDC='normal'; g.STATE=L.table_from({'harm,nodead':True}); L.execute('ev("PLAYER_TARGET_CHANGED")')
+        L.eval('function(c) ev("UNIT_SPELLCAST_SUCCEEDED","player","x",c) end')(casts[0])
+        L.execute('ev("PLAYER_REGEN_DISABLED") COMBAT=true tick()')
+        if loop: L.execute('MindlessGrindButton.scripts.PreClick(MindlessGrindButton,"LeftButton")')
+        for c in casts[1:]: L.eval('function(c) ev("UNIT_SPELLCAST_SUCCEEDED","player","x",c) end')(c)
+        g.NOW+=sec; g.STATE=L.table_from({'dead':True,'harm,dead':True}); L.execute('tick() COMBAT=false ev("PLAYER_REGEN_ENABLED")')
+def learn(cls,tree,casts,cds,setup=''):
+    L,g,ns,x=go(cls,CL[cls],tree,(),setup+' HEAL={[5185]=true}'); g.CDS=L.table_from(cds); L.execute('MindlessGrindDB.learned=true')
+    fights(L,g,ns,casts,9); L.execute('ev("SPELLS_CHANGED") timers()'); assert ns.Loop.fight.text.count('\n')>2 and not ns.Learn.Ready()
+    fights(L,g,ns,casts,3); fights(L,g,ns,casts,4,7,True); g.STATE=L.table_from({}); L.execute('ev("SPELLS_CHANGED") timers() SlashCmdList.MINDLESSGRIND("")')
+    f=ns.Loop.fight.text; assert len(f)<=255; print('learned',cls,ns.Learn.Stats(),f.replace('\n',' | '))
+learn('HUNTER',1,[1978,2643,3044,75,2643],{2643:10000,3044:6000})
+learn('MAGE',3,[116,116,2136,116,116],{2136:8000},'WAND=true')
+learn('ROGUE',2,[1833,1752,1752,2098,1752,1752,2098],{})
+learn('DRUID',2,[1822,1082,1082,1082,22568],{})
+learn('DRUID',1,[2912,8921,5176,5176,5176,5185],{})
+learn('WARRIOR',1,[100,772,12294,78,7384,12294,78],{100:15000,12294:6000,7384:5000})
+# kills by hand that were missed
+CAST='ev("UNIT_SPELLCAST_SUCCEEDED","player","x",%d)'; LIVE='STATE={["harm,nodead"]=true}'; DEAD='STATE={dead=true,["harm,dead"]=true} tick()'
+L,g,ns,x=go('HUNTER',CL['HUNTER'],1); n=lambda:(ns.Learn.Stats()[0],ns.Learn.Stats()[2])
+L.execute('KINDC="normal" '+LIVE+' ev("PLAYER_TARGET_CHANGED") '+CAST%3044+DEAD); assert n()==(1,0),n()            # one hit, never seen in combat
+L.execute('tick() '+CAST%3044+' tick()'); assert n()==(1,0),n()                                                       # the corpse does not count again
+L.execute('STATE={dead=true} ev("PLAYER_TARGET_CHANGED") '+CAST%3044+' tick()'); assert n()==(1,0),n()               # a foreign corpse
+L.execute(LIVE+' ev("PLAYER_TARGET_CHANGED") COMBAT=true tick() '+CAST%3044+' DEADPLATE="nameplate1" ev("PLAYER_TARGET_CHANGED") DEADPLATE=nil tick()'); assert n()==(2,0),n() # next enemy taken at once
+L.execute(CAST%3044+' ev("UNIT_SPELLCAST_FAILED","player","x",3044) ev("UNIT_SPELLCAST_FAILED","player","x",1978) tick() '+DEAD+' COMBAT=false'); assert n()==(3,0),n() # own keys failing
+L.execute('KINDC="trivial" '+LIVE+' ev("PLAYER_TARGET_CHANGED") COMBAT=true tick() '+CAST%3044+DEAD+' COMBAT=false'); assert n()==(4,0),n()
+L.execute('STATE={["harm,nodead"]=true} ev("PLAYER_TARGET_CHANGED") tick() ev("UNIT_SPELLCAST_FAILED","player","x",1130) COMBAT=true tick() '+CAST%3044+DEAD+' COMBAT=false'); assert n()==(5,0),n()
+print('missed kills: OK',ns.Learn.last)
+# build switch live
+L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')
+a=ns.Classes.DRUID.anchors; g.NODES=L.table_from([L.table_from(n) for n in [(1,a[1][1],5),(2,a[2][1],1),(3,a[3][1],0)]])
+L.execute('ev("TRAIT_CONFIG_UPDATED") timers() timers()'); print('after respec:',ns.Talents.Name(ns.Talents.Spec()),ns.Loop.fight.text.replace('\n',' | '))
+L.execute('MindlessGrindDB.spec=3'); L.execute('ev("SPELLS_CHANGED") timers()'); print(ns.Talents.Spec(),'OK')

@@ -10,6 +10,7 @@ Mindless Grind: one-button grinding for all classes in WoW Forever (Lua 5.1). Au
 - `Loop.lua`: what a press does. `Loop.Expected()`: measured length of fights (enemy health / own damage), `PAYS`: seconds a slow spell needs. `Loop.Decide()` picks the step out of combat (reads only), `Loop.FightText()` builds the fixed fight macro, `Loop.Sync()` writes the character macro, `Loop.Pressed()` counts tries so the loop never gets stuck.
 - `MindlessGrind.lua`: secure button, panel, action bar detection, key capture, settings, events.
 - `Libs/BencepoUI`: shared toolkit, the same file in every Bencepo addon (see TrinketDock's CLAUDE.md). `media/logo.png`: project logo, not packaged.
+- `tests/`: `pip install lupa`, then `python3 tests/run.py` from the repo folder (mock of the game, all 27 trees, steps, learning, packs). The last line must read `3 OK`.
 
 ## Rules
 
