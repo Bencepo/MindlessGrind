@@ -4,6 +4,17 @@
 
 - Warriors charge again: without the rage for Battle Shout the button goes straight to the fight instead of trying the shout over and over.
 - Warriors put Rend on first, right after Charge, and once per enemy. It is only left out when your fights last less than 5 seconds.
+- The icon on your bar follows the fight: Rend makes room for the next spell once it is on the enemy. The symbol does the same.
+- New priorities for all classes after the current leveling guides, each tree on its own:
+  - Warrior: Arms and Fury use their big hits in a better order, Protection starts with Shield Block and Revenge.
+  - Hunter: Marksmanship puts Aimed Shot first, Survival uses Mongoose Bite as soon as it is ready.
+  - Rogue: Shank comes on cooldown, Subtlety uses Ghostly Strike and Death Mark, each tree has its own opener from Stealth.
+  - Priest: Discipline fights with Penance and the wand.
+  - Shaman: Enhancement uses Rockbiter Weapon until Windfury Weapon.
+  - Mage: Arcane casts Arcane Missiles after two Arcane Blasts and uses Arcane Wrath, Fire opens with its big spells and goes on with Scorch.
+  - Warlock: Destruction uses Conflagrate at the end of Immolate and Incinerate in between.
+  - Druid: bears use Primal Bite, Lacerate and Swipe more, cats only use Rip and Rake in fights that last long enough.
+  - Paladin: Protection starts with Holy Shield, Retribution with Holy Strike.
 - "Play the way I do" uses damage over time once per enemy, also when you cast it several times in your fights by hand.
 
 ## 0.2.1-beta

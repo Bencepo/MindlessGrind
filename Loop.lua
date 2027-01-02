@@ -26,18 +26,24 @@ local MACRO = "Mindless" -- macro names have 16 characters at most
 -- after the Wowhead guide, the others from their duration (about 60 % of it) or, for Hunter's Mark,
 -- what the global cooldown for it costs.
 local PAYS = { [1130] = 15, [1978] = 9, [772] = 5, [589] = 10, [2944] = 10, [172] = 8, [980] = 14, [18265] = 15, [348] = 8,
-	[8050] = 6, [8921] = 6, [5570] = 7, [1822] = 6 }
+	[8050] = 6, [8921] = 6, [5570] = 7, [1822] = 9 }
 
 local read, issecret = ns.read, ns.issecret
 
+-- Only ready after something happened (a dodge, a kill, low health): the icon needs to know that.
+local REACT = { [402927] = true, [5308] = true, [7384] = true, [6572] = true, [24275] = true, [14251] = true, [1495] = true, [19306] = true }
+
+local EXORCISM = 879 -- works on few enemies
+
 local function cond(c) return SecureCmdOptionParse("[" .. c .. "]1;0") == "1" end
 
-local names, knownCache = {}, {}
+local names, idOf, knownCache = {}, {}, {}
 local function name(id)
 	local n = names[id]
 	if not n then
 		n = read(C_Spell.GetSpellName, id)
 		names[id] = n
+		if n and not idOf[n] then idOf[n] = id end
 	end
 	return n
 end
@@ -154,6 +160,10 @@ local function weapon(slot, wanted)
 end
 function Loop.Dagger(slot) return weapon(slot, 15) end
 function Loop.Wand() return known(SHOOT) and weapon(18, 19) end
+function Loop.Wands() return db().wand and Loop.Wand() end -- and it is switched on
+
+-- Seconds of cooldown a spell has by itself.
+function Loop.Cooldown(id) return (read(GetSpellBaseCooldown, id) or 0) / 1000 end
 
 local function inRange(id) return read(C_Spell.IsSpellInRange, name(id), "target") == true end
 
@@ -197,7 +207,7 @@ local PLAIN = {
 	attack = function() return "/startattack " .. ON end,
 	pet = function() return withPet() and "/petattack " .. ON end,
 	auto = function() return known(AUTO_SHOT) and "/cast " .. ON .. " !" .. name(AUTO_SHOT) end,
-	wand = function() return db().wand and Loop.Wand() and "/cast " .. ON .. " !" .. name(SHOOT) end,
+	wand = function() return Loop.Wands() and "/cast " .. ON .. " !" .. name(SHOOT) end,
 }
 
 -- force: a spell the player uses by hand, also when it is off by default
@@ -225,7 +235,7 @@ local KINDS = {
 	round = function(e)
 		local ids = {}
 		for i = 2, #e do
-			if known(e[i]) then ids[#ids + 1] = e[i] end
+			if known(e[i]) and (not e.switch or Loop.On(e[i])) then ids[#ids + 1] = e[i] end
 		end
 		return #ids > 0 and sequence(ids)
 	end,
@@ -255,22 +265,31 @@ function Loop.Fits(e)
 end
 
 function Loop.FightText()
-	local out, icon, combo = {}, nil, nil
+	local out, combo = {}, nil
 	for _, e in ipairs(Loop.Lines()) do
-		local line, keep, main
+		local line, keep, main, n
 		if type(e) == "string" then
 			line, keep = PLAIN[e](), true
 		else
 			line, keep = Loop.Fits(e) and KINDS[e[1]](e), e.keep or e[1] == "combo"
-			main = e[1] == "combo" and e.builder() or (e[1] == "cast" or e[1] == "once" or e[1] == "aoe") and e[2]
+			-- the icon when nothing else is known: the spell pressed most, never one that is cast once
+			main = e[1] == "combo" and e.builder() or e[1] == "round" and known(e[3]) and e[3] or (e[1] == "cast" or e[1] == "once" or e[1] == "open") and (e.pick and e.pick() or e[2])
+			n = (e[1] == "once" or e[1] == "open" or REACT[main] or main == EXORCISM) and 1 or (e.keep or e[1] == "combo" or e[1] == "round") and 3 or 2
 		end
 		if line then
-			out[#out + 1] = { line, keep }
+			out[#out + 1] = { line, keep, main, n }
 			if type(e) == "table" and e[1] == "combo" then combo = { e, out[#out], 0 } end
-			icon = icon or main
 		end
 	end
-	Loop.main = icon or AUTO_SHOT
+	local function pickIcon()
+		local best, rank = nil, 0
+		for _, l in ipairs(out) do
+			if l[3] and (l[4] > rank or l[4] == 2 and rank == 2) then best, rank = l[3], l[4] end
+		end
+		Loop.main = best or AUTO_SHOT
+		return best
+	end
+	local icon = pickIcon()
 	local function join()
 		local t = { "#showtooltip" .. (icon and name(icon) and " " .. name(icon) or "") }
 		for _, l in ipairs(out) do t[#t + 1] = l[1] end
@@ -278,22 +297,90 @@ function Loop.FightText()
 	end
 	local text = join()
 	while #text > MACRO_MAX do
-		-- the icon first, then the least important line that may go, then builders before the finisher
-		if icon then
+		-- the least important line that may go, then the icon, then builders before the finisher
+		local i = #out
+		while i > 1 and out[i][2] do i = i - 1 end
+		if icon and (i == 1 or combo) then -- a long combo line costs the icon, not a spell
 			icon = nil
 		else
-			local i = #out
-			while i > 1 and out[i][2] do i = i - 1 end
 			if i == 1 and combo and combo[3] < 4 then
 				combo[3] = combo[3] + 1
 				combo[2][1] = KINDS.combo(combo[1], combo[3])
 			else
 				table.remove(out, i > 1 and i or #out)
+				icon = icon and pickIcon()
 			end
 		end
 		text = join()
 	end
+	Loop.Plan(text)
 	return text
+end
+
+---------------------------------------------------------------------------
+-- The icon: what the fight macro casts next
+---------------------------------------------------------------------------
+
+-- The game's own icon stands still in a fight, so the addon follows the macro with its own casts: what
+-- is done on this target, which cooldowns run. A guess for the eye only; the macro casts what it casts.
+local plan, castAt = {}, {}
+
+function Loop.Plan(text)
+	plan = {}
+	for line in text:gmatch("[^\n]+") do
+		local seq = line:match("^/castsequence .-reset=target (.+)$")
+		if seq then
+			local list = {}
+			for n in (seq .. ", "):gmatch("(.-), ") do list[#list + 1] = n end
+			plan[#plan + 1] = { seq = list, pos = 1 }
+		else
+			local c, n = line:match("^/cast (%b[]) !?(.+)$")
+			n = n or line:match("^/cast !?(.+)$")
+			if n and n ~= name(AUTO_SHOT) then plan[#plan + 1] = { spell = n, open = c == "[nocombat]", form = c == "[noform]" } end
+		end
+	end
+end
+
+local function planCast(n)
+	castAt[n] = GetTime()
+	for _, p in ipairs(plan) do
+		if p.seq and p.seq[p.pos] == n then
+			p.pos = p.pos % #p.seq + 1
+			break
+		end
+	end
+end
+
+local function ready(n)
+	local id = idOf[n]
+	if not id or id == EXORCISM then return false end
+	if castAt[n] and GetTime() - castAt[n] < Loop.Cooldown(id) then return false end
+	if read(C_Spell.IsSpellInRange, n, "target") == false then return false end
+	return not REACT[id] or read(C_Spell.IsSpellUsable, n) == true
+end
+
+-- The spell ID of the next cast in a fight.
+function Loop.Next()
+	for _, p in ipairs(plan) do
+		local n = p.seq and p.seq[p.pos] or p.spell
+		if n ~= "null" and not p.form and not (p.open and InCombatLockdown()) and ready(n) then return idOf[n] end
+	end
+	return Loop.main
+end
+
+local drawn, drawnAt
+-- Puts it on the macro; the game allows that in combat, too.
+function Loop.Draw(id)
+	local index, n = Loop.fight.index, name(id)
+	if not (index and n and SetMacroSpell) then return end
+	local now = GetTime()
+	if drawn == n then
+		if now - drawnAt < 0.5 then return end
+		local has = read(GetMacroSpell, index)
+		if has and name(has) == n then return end
+	end
+	drawn, drawnAt = n, now
+	pcall(SetMacroSpell, index, n)
 end
 
 -- The place and text of a character macro. Character macros only: an account macro would be shared
@@ -394,6 +481,7 @@ function Loop.NewTarget()
 	if plate and read(UnitIsDead, plate) then killed() end
 	fightAt, plate, alive = nil, nil, false
 	ns.Learn.NewTarget()
+	for _, p in ipairs(plan) do p.pos = 1 end
 	Loop.Watch()
 end
 
@@ -413,6 +501,7 @@ function Loop.Cast(spellID)
 	ns.Learn.Cast(spellID)
 	local n = name(spellID)
 	if not n then return end
+	planCast(n)
 	if ns.Class.pocket and n == name(ns.Class.pocket) then
 		st.pocketDone = true
 		st.waitUntil = GetTime() + 0.5 -- the loot comes a moment later; an opener now would lose it
@@ -515,6 +604,8 @@ end
 -- The opener as a spell ID, nil when none is known.
 function Loop.Opener()
 	local first
+	local own = ns.Class.openerOf and ns.Class.openerOf[ns.Talents.Spec()]
+	if own and opens(own) then first = own end
 	for _, id in ipairs(ns.Class.openers or {}) do
 		if opens(id) then
 			if id == db().opener then return id end
@@ -621,7 +712,7 @@ function Loop.Switches()
 			if e[1] == "aoe" then packs[e[2]] = true end
 			if e.key then add(e.key)
 			elseif e[1] == "combo" then add(e.first[1])
-			elseif e[1] ~= "round" and e[1] ~= "form" and not e.keep then
+			elseif (e[1] ~= "round" or e.switch) and e[1] ~= "form" and not e.keep then
 				for i = 2, #e do add(e[i]) end
 			end
 		end

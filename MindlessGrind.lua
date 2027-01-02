@@ -210,10 +210,6 @@ local function KeyText()
 	return key and (GetBindingText and GetBindingText(key, "KEY_", true) or key) or nil
 end
 
-local function FightIcon()
-	return Loop.fight.index and ns.read(GetMacroSpell, Loop.fight.index) or Loop.main
-end
-
 local function RefreshSettings()
 	if settingsWin and settingsWin:IsShown() then settingsWin:Refresh() end
 end
@@ -230,6 +226,10 @@ local function Tick(_, elapsed)
 	local step, id, text, why, key = Loop.Decide()
 	shown.step, shown.id, shown.key = step, id, key
 	if not InCombatLockdown() then Loop.Sync(text) end
+	if step == "fight" then
+		id = Loop.Next()
+		Loop.Draw(id)
+	end
 	shown.why = why
 	Kills.Tick()
 	Symbol.Hint(Missing())
@@ -237,7 +237,6 @@ local function Tick(_, elapsed)
 	Symbol.Off(db.hidden or db.hideOnBar and inReach)
 	Symbol.Tick()
 	if Symbol.frame:IsShown() then
-		if step == "fight" then id = FightIcon() end
 		Symbol.Paint(id and C_Spell.GetSpellTexture(id), step == "idle", KeyText())
 	end
 	if ns.Learn.changed then

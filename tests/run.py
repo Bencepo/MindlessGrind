@@ -16,6 +16,7 @@ src=src.replace("format=string.format;","format=string.format; UnitLevel=functio
 src=src.replace("return 1,\"\",\"\",\"\",1,2,DAGGER and 15 or 7 end","return id,\"\",\"\",\"\",1,2,id end").replace("GetItemInfoInstant=function()","GetItemInfoInstant=function(id)").replace("GetInventoryItemID=function() return 1 end","GetInventoryItemID=function(_,s) if s==18 then return WAND and 19 end return DAGGER and 15 or 7 end")
 src=src.replace('C_Spell={GetSpellName','C_Spell={IsSpellHarmful=function(id) return ISH(id) end,GetSpellName')
 N.update({12292:'Sweeping Strikes',845:'Cleave',13877:'Blade Flurry',421:'Chain Lightning',1449:'Arcane Explosion',120:'Cone of Cold'})
+N.update({14278:'Ghostly Strike',1316709:'Death Mark',402174:'Penance',1326079:'Arcane Wrath',401502:'Frostfire Bolt',2948:'Scorch',412758:'Incinerate',1328613:'Predatory Discipline'})
 N.update({433:'Food',430:'Drink'})
 NAMES=N
 src=src.replace('time=os.time ','').replace('C_ActionBar=nil','C_ActionBar={GetActionText=function() return "Mindless" end,GetActionBarPage=function() return 1 end,GetBonusBarOffset=function() return BONUS or 0 end}').replace('IsSpellHarmful=','_=0,IsSpellHarmful=').replace('C_Item={','C_Item={GetItemSpell=function(i) return i==11 and "Food" or i==12 and "Drink" or nil end,GetItemInfo=function() return 1,1,1,1,1 end,')
@@ -30,9 +31,9 @@ GetEntryInfo=function(_,e) return {definitionID=e} end,GetDefinitionInfo=functio
 CL={'WARRIOR':[6673,100,402927,5308,1310222,12294,7384,772,1240193,78,1329555,23881,1680,6572,23922,2565,6343,7386],
 'PALADIN':[7294,465,19740,20375,20154,21084,1311649,24275,20473,20271,679,879,26573,20925],
 'HUNTER':[75,1130,1978,3044,2973,19434,1495,2643,883,982,13165,1293527,1317257],
-'ROGUE':[1784,921,8676,1833,703,14251,5171,2098,1329283,1752,53,1310706,16511],
-'PRIEST':[5019,1243,588,15473,14914,589,8092,585,2944,15407],'SHAMAN':[324,8017,8024,8232,8050,8042,403,17364],
-'MAGE':[5019,1459,168,7302,6117,2136,400574,5143,116,133,11366],'WARLOCK':[5019,697,688,706,687,172,980,18265,689,686,348,17962],
+'ROGUE':[1784,921,8676,1833,703,14251,5171,2098,1329283,1752,53,1310706,16511,14278,1316709],
+'PRIEST':[5019,1243,588,15473,14914,589,8092,585,2944,15407,402174],'SHAMAN':[324,8017,8024,8232,8050,8042,403,17364],
+'MAGE':[5019,1459,168,7302,6117,2136,400574,5143,116,133,11366,1326079,401502,2948],'WARLOCK':[5019,697,688,706,687,172,980,18265,689,686,348,17962,412758],
 'DRUID':[1126,467,768,5487,24858,5215,9005,5176,8921,5570,2912,1822,1082,22568,1079,1322605,407995,1328616,779,6807]}
 def go(cls,known,tree,talents=(),setup=''):
     L,g,ns=run(cls,known); L.execute(TR+' NODES={}'); 
@@ -262,6 +263,20 @@ check('no shout without rage',shout('false')==[False]*3); check('shout with rage
 L,g,ns,x=go('WARRIOR',CL['WARRIOR'],1); g.MindlessGrindDB.fights['P - R']=L.table_from({'normal':7.98}); ns.Loop.Build(); check('Rend in fights of 8 seconds','Rend' in ns.Loop.fight.text)
 L,g,ns,x=go('WARRIOR',CL['WARRIOR'],1); g.MindlessGrindDB.learned=True; fights(L,g,ns,[100,772,78,772,78,772],12); L.execute('STATE={} ev("SPELLS_CHANGED") timers()')
 f=ns.Loop.fight.text; check('learned Rend once per enemy',ns.Learn.Ready() and 'target Rend, null' in f and '/cast Rend' not in f)
+# the icon follows the fight
+def hit(i): L.execute('ev("UNIT_SPELLCAST_SUCCEEDED","player","x",%d)'%i); g.NOW+=1.5
+L,g,ns=run('WARRIOR',[78,100,772,6673]); L.execute('DRAWN={} SetMacroSpell=function(i,n) DRAWN[#DRAWN+1]=n end ev("PLAYER_ENTERING_WORLD") timers() timers() AURAS={{name="Battle Shout"}} CDS={[100]=15000} STATE={["harm,nodead"]=true} ev("PLAYER_TARGET_CHANGED") tick()')
+check('fixed icon is not Rend','#showtooltip Heroic Strike' in ns.Loop.fight.text)
+seen=[ns.Loop.Next()]; hit(100); L.execute('COMBAT=true tick()'); seen.append(ns.Loop.Next()); hit(772); L.execute('tick()'); seen.append(ns.Loop.Next()); hit(78); seen.append(ns.Loop.Next())
+check('icon: Charge, Rend, Heroic Strike %s'%seen,seen==[100,772,78,78]); check('drawn on the macro in combat',list(g.DRAWN.values())[-1]=='Heroic Strike')
+L.execute('ev("PLAYER_TARGET_CHANGED") tick()'); check('next enemy: Rend again',ns.Loop.Next()==772)
+L,g,ns,x=go('MAGE',CL['MAGE'],1); check('arcane: blasts, then missiles','Arcane Blast, Arcane Blast, Arcane Missiles' in x)
+L.execute('COMBAT=true CDS={[1326079]=9000,[2136]=8000}'); seen=[]
+for i in (1326079,2136,400574,400574,5143): seen.append(ns.Loop.Next()); hit(i)
+check('icon follows a sequence %s'%seen,seen==[1326079,2136,400574,400574,5143])
+L,g,ns,x=go('ROGUE',CL['ROGUE'],3); check('subtlety: Death Mark','Death Mark' in x); L.execute('CDS={[1316709]=60000}'); ns.Loop.Build(); check('not with a cooldown','Eviscerate' in ns.Loop.fight.text and 'Death Mark' not in ns.Loop.fight.text)
+L,g,ns,x=go('WARLOCK',CL['WARLOCK'],3); check('destruction: Conflagrate last','Immolate, Incinerate, Incinerate, Incinerate, Conflagrate' in x)
+L,g,ns,x=go('PRIEST',CL['PRIEST'],1,(),'WAND=true'); check('discipline: Penance and wand','/cast Penance' in x and '/cast Smite' not in x and 'Shoot' in x)
 assert not BAD,BAD; print('review: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')

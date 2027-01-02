@@ -4,6 +4,17 @@ local _, ns = ...
 ns.WhatsNew = {
 	{ 1, "Warriors charge again: without the rage for Battle Shout the button goes straight to the fight instead of trying the shout over and over." },
 	{ 1, "Warriors put Rend on first, right after Charge, and once per enemy. It is only left out when your fights last less than 5 seconds." },
+	{ 1, "The icon on your bar follows the fight: Rend makes room for the next spell once it is on the enemy. The symbol does the same." },
+	{ 1, "New priorities for all classes after the current leveling guides, each tree on its own:" },
+	{ 2, "Warrior: Arms and Fury use their big hits in a better order, Protection starts with Shield Block and Revenge." },
+	{ 2, "Hunter: Marksmanship puts Aimed Shot first, Survival uses Mongoose Bite as soon as it is ready." },
+	{ 2, "Rogue: Shank comes on cooldown, Subtlety uses Ghostly Strike and Death Mark, each tree has its own opener from Stealth." },
+	{ 2, "Priest: Discipline fights with Penance and the wand." },
+	{ 2, "Shaman: Enhancement uses Rockbiter Weapon until Windfury Weapon." },
+	{ 2, "Mage: Arcane casts Arcane Missiles after two Arcane Blasts and uses Arcane Wrath, Fire opens with its big spells and goes on with Scorch." },
+	{ 2, "Warlock: Destruction uses Conflagrate at the end of Immolate and Incinerate in between." },
+	{ 2, "Druid: bears use Primal Bite, Lacerate and Swipe more, cats only use Rip and Rake in fights that last long enough." },
+	{ 2, "Paladin: Protection starts with Holy Shield, Retribution with Holy Strike." },
 	{ 1, "\"Play the way I do\" uses damage over time once per enemy, also when you cast it several times in your fights by hand." },
 }
-ns.WhatsNewSum = "6b358b09"
+ns.WhatsNewSum = "864d101f"
