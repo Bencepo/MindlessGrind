@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Warriors charge again: without the rage for Battle Shout the button goes straight to the fight instead of trying the shout over and over.
+- Warriors put Rend on first, right after Charge, and once per enemy. It is only left out when your fights last less than 5 seconds.
+- "Play the way I do" uses damage over time once per enemy, also when you cast it several times in your fights by hand.
+
 ## 0.2.1-beta
 
 - Rogues and cats always keep their finisher: when the macro gets too long, other lines go first, then a builder or two.

@@ -2,16 +2,8 @@
 -- The "What's new" window of BencepoUI shows these lines once after an update.
 local _, ns = ...
 ns.WhatsNew = {
-	{ 1, "Rogues and cats always keep their finisher: when the macro gets too long, other lines go first, then a builder or two." },
-	{ 1, "\"Play as\" counts for each character now. If you play several characters, please choose again." },
-	{ 1, "\"Play the way I do\" always leaves casters a spell to press again, also when your fights by hand took one cast each." },
-	{ 1, "Your own key works after a /reload in combat." },
-	{ 1, "With the macro window open, the macro on your bar still changes to the fight when one starts." },
-	{ 1, "No second macro \"Mindless\" when the game is slow to load your macros." },
-	{ 1, "The settings show the right spells after you switch a druid between cat and bear or learn a new spell." },
-	{ 1, "\"Kills to level\" is right again after several enemies died at once." },
-	{ 1, "Learning from you: a new rank no longer counts as another spell, and enemies that die to one press of the button no longer count as fights by hand." },
-	{ 1, "The message about full macro slots comes once, and the streak test no longer leaves a streak behind when streaks are off." },
-	{ 1, "The symbol shows up at once when you switch it on in the settings or on the minimap button." },
+	{ 1, "Warriors charge again: without the rage for Battle Shout the button goes straight to the fight instead of trying the shout over and over." },
+	{ 1, "Warriors put Rend on first, right after Charge, and once per enemy. It is only left out when your fights last less than 5 seconds." },
+	{ 1, "\"Play the way I do\" uses damage over time once per enemy, also when you cast it several times in your fights by hand." },
 }
-ns.WhatsNewSum = "d3bd81fb"
+ns.WhatsNewSum = "6b358b09"

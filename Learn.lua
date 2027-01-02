@@ -167,7 +167,7 @@ function Learn.Lines(base)
 	for _, s in ipairs(list) do
 		if s.pos < 1.3 and s.per < 1.2 and not next(pull) then pull[1] = { "open", s.id, force = true }
 		elseif s.cd then ready[#ready + 1] = { "cast", s.id, force = true }
-		elseif s.per < 1.3 then once[#once + 1] = s.id
+		elseif s.per < 1.3 or ns.Loop.Lasts(s.id) then once[#once + 1] = s.id
 		elseif not filler or s.per >= filler.per then filler = { "cast", s.id, force = true, keep = true, per = s.per } end
 	end
 	local out = {}

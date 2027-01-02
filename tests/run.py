@@ -249,6 +249,19 @@ L,g,ns=run('HUNTER',CL['HUNTER']); L.execute('ev("SPELLS_CHANGED") timers()'); e
 L.execute('ev("PLAYER_ENTERING_WORLD") timers()'); check('no macro before the world is there',early==0 and len(list(g.MACROS))==1)
 LOG=[]; L,g,ns=run('HUNTER',CL['HUNTER']); g.print=lambda *a: LOG.append(a[0]); ns.Loop.ready=True; L.execute('CreateMacro=function() end SlashCmdList.MINDLESSGRIND("macro")'); check('full macro slots told once',len(LOG)==1 and 'slots are taken' in LOG[0])
 L,g,ns,x=go('HUNTER',CL['HUNTER'],1); L.execute('TIMERS={}'); g.MindlessGrindDB.streaks=False; ns.Kills.streak=4; L.execute('SlashCmdList.MINDLESSGRIND("test") timers()'); check('test leaves no streak when streaks are off',ns.Symbol.frame.streak.txt=='')
+# warrior: Charge, then Rend once per enemy, and no waiting for Battle Shout
+for tree in (1,2,3):
+    L,g,ns,x=go('WARRIOR',CL['WARRIOR'],tree); ls=x.split('\n'); i=[k for k,l in enumerate(ls) if 'Charge' in l][0]
+    check('warrior %d: Charge, then Rend once'%tree,ls[i]=='/cast [nocombat] Charge' and ls[i+1]=='/castsequence [harm,nodead] reset=target Rend, null' and x.count('Rend')-ls[0].count('Rend')==1)
+def shout(usable):
+    L,g,ns,x=go('WARRIOR',CL['WARRIOR'],1); L.execute('USABLE=%s C_Spell.IsSpellUsable=function() return USABLE end STATE={["harm,nodead"]=true} AURAS={}'%usable)
+    out=[]
+    for _ in range(3): out.append('Battle Shout' in str(L.eval('press()'))); g.NOW+=2
+    return out
+check('no shout without rage',shout('false')==[False]*3); check('shout with rage',shout('true')[0]); check('rage hidden: one try',shout('nil')==[True,False,False])
+L,g,ns,x=go('WARRIOR',CL['WARRIOR'],1); g.MindlessGrindDB.fights['P - R']=L.table_from({'normal':7.98}); ns.Loop.Build(); check('Rend in fights of 8 seconds','Rend' in ns.Loop.fight.text)
+L,g,ns,x=go('WARRIOR',CL['WARRIOR'],1); g.MindlessGrindDB.learned=True; fights(L,g,ns,[100,772,78,772,78,772],12); L.execute('STATE={} ev("SPELLS_CHANGED") timers()')
+f=ns.Loop.fight.text; check('learned Rend once per enemy',ns.Learn.Ready() and 'target Rend, null' in f and '/cast Rend' not in f)
 assert not BAD,BAD; print('review: OK')
 # build switch live
 L,g,ns,x=go('DRUID',CL['DRUID'],2); L.execute('SlashCmdList.MINDLESSGRIND("")')

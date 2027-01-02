@@ -25,7 +25,7 @@ local MACRO = "Mindless" -- macro names have 16 characters at most
 -- Spells that need a fight of some length to pay off, in seconds: debuffs and damage over time. Rake
 -- after the Wowhead guide, the others from their duration (about 60 % of it) or, for Hunter's Mark,
 -- what the global cooldown for it costs.
-local PAYS = { [1130] = 15, [1978] = 9, [772] = 9, [589] = 10, [2944] = 10, [172] = 8, [980] = 14, [18265] = 15, [348] = 8,
+local PAYS = { [1130] = 15, [1978] = 9, [772] = 5, [589] = 10, [2944] = 10, [172] = 8, [980] = 14, [18265] = 15, [348] = 8,
 	[8050] = 6, [8921] = 6, [5570] = 7, [1822] = 6 }
 
 local read, issecret = ns.read, ns.issecret
@@ -140,6 +140,9 @@ function Loop.Watch()
 		if not fightAt and InCombatLockdown() then fightAt = GetTime() end
 	end
 end
+
+-- Damage over time and the like: never the spell to press again and again.
+function Loop.Lasts(id) return PAYS[id] ~= nil end
 
 local function pays(id) return not (db().smart and PAYS[id]) or Loop.Expected() >= PAYS[id] end
 
@@ -474,6 +477,11 @@ local function prep()
 					missing = read(GetWeaponEnchantInfo) == false
 				else
 					missing = not buffed(e.group or { id })
+				end
+				-- without the rage for it the loop goes on; when the game hides that, one try has to do
+				if missing and e.rage then
+					local usable = read(C_Spell.IsSpellUsable, name(id))
+					missing = usable or usable == nil and left(key, 1)
 				end
 				if missing then
 					return "prep", id, (e.human and "/cancelform [form]\n" or "") .. "/cast " .. name(id), nil, key

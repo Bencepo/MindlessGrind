@@ -38,14 +38,14 @@ ns.Classes = C
 C.WARRIOR = {
 	trees = { "Arms", "Fury", "Protection" }, default = 1,
 	anchors = { { 12282, 16462, 12294, 12292, 1310222 }, { 12321, 12320, 23881, 12328, 1329555 }, { 12301, 12298, 23922, 12975, 12809 } },
-	prep = { { 6673 } }, -- Battle Shout: with the rage left from the last fight
+	prep = { { 6673, rage = true } }, -- Battle Shout: only with the rage left from the last fight, else straight to Charge
 	builds = {
-		{ "target", "attack", { "open", 100 }, { "cast", 402927 }, { "cast", 5308 }, { "cast", 1310222 }, { "cast", 12294 }, { "cast", 7384 },
-			{ "aoe", 12292, pack = 2 }, { "aoe", 6343, pack = 2 }, { "aoe", 1680, pack = 2 }, { "aoe", 845, pack = 2 }, { "once", 772 },
+		{ "target", "attack", { "open", 100 }, { "once", 772 }, { "cast", 402927 }, { "cast", 5308 }, { "cast", 1310222 }, { "cast", 12294 }, { "cast", 7384 },
+			{ "aoe", 12292, pack = 2 }, { "aoe", 6343, pack = 2 }, { "aoe", 1680, pack = 2 }, { "aoe", 845, pack = 2 },
 			{ "cast", 1240193, talent = 12862 }, { "cast", 78, unless = { 12294, 1310222 }, keep = true } },
-		{ "target", "attack", { "open", 100 }, { "cast", 1329555 }, { "cast", 23881 }, { "cast", 402927 }, { "cast", 7384 }, { "cast", 5308 },
-			{ "cast", 1680 }, { "aoe", 845, pack = 2 }, { "once", 772 }, { "cast", 78, unless = { 23881, 1329555 }, keep = true } },
-		{ "target", "attack", { "open", 100 }, { "cast", 402927 }, { "cast", 6572 }, { "cast", 23922 }, { "cast", 2565 }, { "aoe", 845, pack = 2 }, { "once", 772 },
+		{ "target", "attack", { "open", 100 }, { "once", 772 }, { "cast", 1329555 }, { "cast", 23881 }, { "cast", 402927 }, { "cast", 7384 }, { "cast", 5308 },
+			{ "cast", 1680 }, { "aoe", 845, pack = 2 }, { "cast", 78, unless = { 23881, 1329555 }, keep = true } },
+		{ "target", "attack", { "open", 100 }, { "once", 772 }, { "cast", 402927 }, { "cast", 6572 }, { "cast", 23922 }, { "cast", 2565 }, { "aoe", 845, pack = 2 },
 			{ "cast", 6343 }, { "cast", 7386 }, { "cast", 78, unless = { 7386 }, keep = true } },
 	},
 }
