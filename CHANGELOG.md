@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-beta
 
 - Warriors charge again: without the rage for Battle Shout the button goes straight to the fight instead of trying the shout over and over.
 - Warriors put Rend on first, right after Charge, and once per enemy. It is only left out when your fights last less than 5 seconds.
